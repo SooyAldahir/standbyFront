@@ -1,0 +1,139 @@
+# PROGRESS.md
+
+**Fase actual:** 2 completada (2026-11-23). Pendiente de autorización: Fase 3, Sprint 3.1 (notificaciones reales).
+**Siguiente paso:** con autorización del usuario, preparar el brief del Sprint 3.1 para Codex.
+
+**Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
+
+Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en curso
+
+---
+
+## Fase 0 — Planificación y arquitectura
+
+### Sprint 0.1 · Análisis técnico
+- [x] Análisis de requisitos y viabilidad → `docs/ARCHITECTURE.md` §2
+- [x] Limitaciones de Android → §6
+- [x] Arquitectura y estructura de paquetes → §3–4
+- [x] Dependencias → §5
+- [x] Permisos → §7
+- [x] Riesgos → §8
+- [x] `AGENTS.md`, `CLAUDE.md`, `DECISIONS.md`
+- [x] Aprobación del usuario: D-001 (Dream) y D-007 (`dev.standby`). Dispositivo: Galaxy S25 Ultra (SM-S938B)
+- [ ] D-005 (letras) queda abierta hasta el Sprint 4.2
+
+---
+
+## Roadmap
+
+Cambios respecto al plan del `README.md`, con su motivo:
+1. **DataStore se adelanta al Sprint 1.1.** La Fase 2 ya necesita el ajuste "activación automática".
+2. **En la Fase 3, Notificaciones va antes que Música.** Música necesita el `NotificationListenerService`, así que se construye primero.
+3. **El Sprint 2.1 empieza con un prototipo del `DreamService` en el dispositivo real**, para eliminar cuanto antes el riesgo principal.
+
+### Fase 1 — Base y diseño
+**Sprint 1.1 · Configuración inicial**
+- [x] Proyecto Gradle (Kotlin DSL, `libs.versions.toml`, wrapper 9.9.2, minSdk 29, compileSdk 37.2, targetSdk 36), `.gitignore`
+- [x] `StandbyApp` + `AppContainer`, `AppConfig`
+- [x] Tema: paleta AMOLED, 4 acentos, rojo nocturno, Inter (variable) + DM Serif Display (OFL, licencias en `docs/licenses/`)
+- [x] `SettingsRepository` (DataStore) con el modelo `UserSettings` (los 10 ajustes del README §7 + fecha y día)
+- [x] `MainActivity` con ajustes funcionales y persistentes; `StandbyActivity` en pantalla completa, inmersiva y horizontal, con un reloj real que respeta formato, estilo nocturno y color
+- [x] Componentes reutilizables: `SettingsSection`, `SwitchRow`, `OptionRow`, `ActionRow`
+- [x] Icono adaptativo (también monocromo)
+- Pruebas (2026-11-22): `assembleDebug` ✅ · `testDebugUnitTest` ✅ 6/6 (persistencia, reset, valores por defecto, enum desconocido, formato 12/24 h) · `lintDebug` ✅ 0 errores, 3 avisos aceptados (`allowBackup`, orientación fija, `targetSdk` no es el último; ver D-008 y D-009)
+- [x] Revisión de Codex (2026-11-22). Corrigió 4 defectos: inmersivo al reanudar o recuperar foco (`StandbyActivity`), errores de escritura de DataStore registrados en lugar de cerrar la app (`SettingsViewModel`), ticker con precisión de minuto (`StandbyScreen`) y tests deterministas con cobertura de los 10 ajustes. El Tech Lead verificó todo después: `assembleDebug` ✅ · tests 6/6 ✅ · lint 0 errores, 3 avisos aceptados
+- [ ] **Pendiente:** verificación manual en el S25 Ultra (abre la app, el ajuste persiste tras cerrarla, Standby a pantalla completa)
+- Aceptación: `assembleDebug`, `testDebugUnitTest` y `lintDebug` en verde; la app abre en el dispositivo; un ajuste persiste tras reiniciar.
+
+**Sprint 1.2 · Diseño de la experiencia Standby**
+- [x] `StandbyScreen` con `HorizontalPager` (páginas según los ajustes de módulos) e indicador que se desvanece a los 3 s
+- [x] Clock View: los 5 estilos, 12/24 h con a. m./p. m. localizado, fecha y día, tamaño adaptable y crossfade
+- [x] Hora reactiva (`TimeTickSource` + `rememberCurrentDateTime`): reacciona a cambios de hora y zona horaria, compartida por Clock y Calendar y activa solo con la página visible
+- [x] Modelos de dominio definitivos (`MediaInfo`, `CalendarEvent`, `StandbyNotification`), sin Android
+- [x] Music, Calendar y Notifications View con estados vacíos; datos de muestra solo en `SampleModuleData.kt` (D-010)
+- [x] Iconos vectoriales (5) y `@Preview` en 16:9 y 19.5:9
+- Implementado por Codex en 3 rondas. Ronda 1: no compilaba (`minOf` con `TextUnit`) y Calendar no era reactivo a la hora. Ronda 2: lint con 4 errores `NonObservableLocale` y un test tautológico
+- Verificación del Tech Lead (2026-11-22): `assembleDebug` ✅ sin avisos de Kotlin · tests 11/11 ✅ · `lintDebug` ✅ 0 errores, 3 avisos aceptados · alcance respetado
+- [x] Prueba de navegación en el S25 Ultra: aprobada por el usuario (2026-11-22). **Sprint 1.2 cerrado.**
+- Aceptación: experiencia visual completa navegable en el dispositivo.
+
+### Fase 2 — Activación automática
+**Sprint 2.1 · Dream + detección de condiciones**
+- [x] `DreamComposeHost`: Compose dentro del dream con owners de ciclo de vida, estado guardado y ViewModel propios; reutiliza `StandbyViewModel.Factory`
+- [x] `StandbyDreamService` interactivo y a pantalla completa, registrado en el manifest con `res/xml/standby_dream.xml`
+- [x] `PowerMonitor` (estado inicial sticky + conectar/desconectar) y `OrientationMonitor` (sensor de gravedad o acelerómetro filtrado; `Unknown` si no hay sensor)
+- [x] Dominio: `DeviceOrientation`, `OrientationClassifier` (histéresis de 60°/30°, plano a menos de 20°) y `StandbyConditionEvaluator` (1,5 s para activar, 1 s para desactivar, desconexión inmediata)
+- [x] Dream: experiencia completa solo si está activo y en horizontal; si no, solo el reloj, con crossfade (D-011)
+- Implementado por Codex en 3 rondas. Ronda 1: no compilaba (llave sin cerrar) y `callbackFlow` sin `awaitClose` en `OrientationMonitor`. Ronda 2: import de test con paquete incorrecto
+- Verificación del Tech Lead (2026-11-22): `assembleDebug` ✅ sin avisos de Kotlin · tests 23/23 ✅ · `lintDebug` ✅ 0 errores, 3 avisos aceptados · alcance respetado
+- [x] Prueba en el S25 Ultra (2026-11-22): aparece en la lista de salvapantallas y la vista previa funciona. Con la rotación automática desactivada solo muestra el reloj en vertical, como indica D-011; el usuario pidió rotar el contenido (D-012, se hace en el Sprint 2.2). **Sprint 2.1 cerrado.**
+- Aceptación: al cargar y apagarse la pantalla aparece Standby; mover el teléfono un poco no provoca parpadeos.
+
+**Sprint 2.2 · Ciclo de vida y alternativas** (alcance según D-012)
+- [x] Dream: experiencia completa rotada ±90° (`Modifier.rotatedLandscape`) cuando la ventana está en vertical; el sensor distingue `LandscapeLeft`/`LandscapeRight`, y cambiar de lado no desactiva
+- [x] `StandbyConditionMonitor`, compartido por el dream y las Activities; `AutomaticActivationDecider` puro, con re-armado tras salir a mano y tras el cierre automático; `isInitial` en las emisiones
+- [x] `autoActivation`: entrada y salida automáticas con la app abierta; en el dream, solo el reloj si está desactivado
+- [x] `FLAG_KEEP_SCREEN_ON` según el ajuste, brillo 0.05 con el estilo Night (Activity) e `isScreenBright=false` (dream), restaurados al salir
+- [x] Ajuste nuevo `ScreenOffDelay` (Nunca/30 min/1 h/2 h); el temporizador se reinicia al tocar
+- [x] Pixel shift: hasta 5 dp cada 3 min, con animación y offset leído en la fase de layout
+- [x] Sección Salvapantallas en ajustes: estado desde `Settings.Secure` ("No se pudo comprobar" si no es legible) y botón a `ACTION_DREAM_SETTINGS`, con alternativa `ACTION_DISPLAY_SETTINGS`
+- Implementado por Codex en 3 rondas. Ronda 1: no compilaba (imports de `rotatedLandscape`/`constrainWidth`), `resolveActivity` sujeto a la visibilidad de paquetes y fallo de re-armado tras el cierre automático. Ronda 2: aviso de lint `UseOfNonLambdaOffsetOverload`
+- Verificación del Tech Lead (2026-11-22): `assembleDebug` ✅ sin avisos de Kotlin · tests 30/30 ✅ · `lintDebug` ✅ 0 errores, 3 avisos aceptados · alcance respetado
+- [x] Prueba en el S25 Ultra (2026-11-22): con la app abierta funciona. Con la app cerrada no se activa al cargar; diagnóstico por adb: el dream está bien configurado, pero solo arranca tras el timeout de pantalla (10 min) y el botón de encendido muestra el AOD de Samsung. Se resuelve en el Sprint 2.3 (D-013)
+- Aceptación: criterio de la Fase 2 del README, con la rotación automática activada o desactivada.
+
+**Sprint 2.3 · Activación inmediata al cargar con la app cerrada** (D-013)
+- [x] `ChargingActivationJobService` + `ChargingActivationScheduler`: job `requiresCharging` persistente; tras disparar, un watchdog periódico (15 min) re-arma al detectar la desconexión (`EXTRA_PLUGGED`); `ChargingActivationDecider` puro
+- [x] `StandbyActivationNotifier` (canal de alta importancia, `CATEGORY_STATUS`, full-screen intent) → `StandbyLaunchTrampolineActivity` → `Somnambulator`, con alternativa `StandbyActivity`
+- [x] Ajustes: estado y acción para "Notificaciones" y "Notificaciones a pantalla completa"; `StandbyApp` sincroniza el job con `autoActivation`
+- Implementado por Codex en 2 rondas (la primera compiló al primer intento). Ronda 1: 5 avisos de lint (`ObsoleteSdkInt`, `UseKtx`)
+- Verificación del Tech Lead (2026-11-22): `assembleDebug` ✅ sin avisos de Kotlin · tests 35/35 ✅ · `lintDebug` ✅ 0 errores, 3 avisos aceptados · alcance respetado
+- [~] Prueba en el S25 Ultra (2026-11-22): **falla**. Diagnóstico por adb: el job se disparó nada más instalar (USB a la Mac = carga), marcó `fired_this_session=true` sin publicar la notificación, y el watchdog de 15 min (10–25 min reales) no re-arma a tiempo. Ronda 2 enviada a Codex: marcar la sesión solo si se publica, consumir la sesión actual en la sincronización desde la UI, watchdog encadenado cada ~1 min y logs de diagnóstico
+- [x] Ronda 2 implementada: `decideAfterNotificationPost` (solo se marca si se publica), `synchronize(consumeCurrentSession)` (`true` solo desde `MainActivity`, `false` en `StandbyApp`), watchdog puntual encadenado (60–120 s) y logs con el tag `StandbyActivation`. Verificación del Tech Lead: `assembleDebug` ✅ · tests 41/41 ✅ · `lintDebug` ✅ 3 avisos aceptados · alcance respetado
+- [x] Prueba en el S25 Ultra (2026-11-23): **funciona con la app cerrada**; confirmado por el usuario. La latencia no se midió con logcat (el teléfono estaba apagado al reconectarlo); se podrá medir en una prueba posterior. **Sprint 2.3 cerrado. Fase 2 completada.**
+- Aceptación: con la app cerrada y la pantalla bloqueada, al conectar el cargador aparece Standby (el dream) en un tiempo razonable, sin abrir la app.
+
+### Fase 3 — Integraciones Android
+**Sprint 3.1 · Notificaciones**
+- [ ] `StandbyNotificationListener` + `NotificationRepository` en memoria
+- [ ] Flujo de autorización y estado del permiso en ajustes
+- [ ] Filtros (ongoing, grupos, media), visibilidad privada/secreta, ocultar y desactivar
+- [ ] Icono y nombre de la app (`<queries>`)
+
+**Sprint 3.2 · Música**
+- [ ] `MediaSessionSource`: sesión activa, cambios de sesión y de metadatos
+- [ ] Portada, título, artista, app, estado y progreso
+- [ ] Controles (play/pausa, anterior, siguiente)
+- [ ] Estados sin sesión o sin permiso
+
+**Sprint 3.3 · Calendario**
+- [ ] Permiso `READ_CALENDAR` a demanda
+- [ ] Consulta de `Instances` (próximos 7 días) + `ContentObserver`
+- [ ] Próximo evento, lista, estado vacío y estado de permiso denegado
+- Aceptación: las tres integraciones con datos reales.
+
+### Fase 4 — Personalización
+**Sprint 4.1**
+- [ ] Todos los ajustes conectados a Standby (estilo, formato, tema, módulos visibles)
+- [ ] Restablecer configuración
+
+**Sprint 4.2**
+- [ ] Decisión sobre letras (LRCLIB opt-in / `.lrc` local / ninguna) → `DECISIONS.md`
+- [ ] Si se aprueba: `LrcParser` + tests, vista de letras sincronizada
+- [ ] Estados alternativos y pulido de transiciones
+
+### Fase 5 — Pruebas y optimización
+- [ ] 5.1 Matriz funcional del README (carga, orientación, permisos denegados, sin metadatos, etc.)
+- [ ] 5.2 Memoria (Profiler), batería, recomposiciones (Layout Inspector), tamaños de pantalla, API 29 frente a la última
+
+### Fase 6 — Entrega
+- [ ] APK debug y release (firma con keystore local fuera del repo, R8 activado)
+- [ ] Instrucciones de instalación (incluidos los "ajustes restringidos") y documentación de permisos
+- [ ] Registro de funciones y limitaciones conocidas en el README
+
+---
+
+## Problemas abiertos
+- (Proceso) El sandbox de Codex no puede ejecutar Gradle (bloqueos en `~/.gradle` y sockets locales). Mientras siga así, el Tech Lead ejecuta la compilación, las pruebas y lint tras cada entrega.
+- Android Studio 2025.2.2 podría no sincronizar con AGP 9.5. Gradle por línea de comandos funciona; si Studio falla al abrir el proyecto, hay que actualizarlo.
+- El APK debug pesa unos 36 MB (sin R8). Se reducirá en la Fase 6 al activar minify en release.
