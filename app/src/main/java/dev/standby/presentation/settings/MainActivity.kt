@@ -1,0 +1,280 @@
+package dev.standby.presentation.settings
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.app.NotificationManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import dev.standby.domain.AutomaticActivationDecider
+import dev.standby.domain.AutomaticActivationState
+import dev.standby.StandbyApp
+import dev.standby.platform.device.StandbyConditionMonitor
+import dev.standby.platform.dream.StandbyDreamService
+import dev.standby.presentation.standby.StandbyActivity
+import dev.standby.presentation.theme.StandbyTheme
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: SettingsViewModel by viewModels { SettingsViewModel.Factory }
+    private val conditionMonitor by lazy { StandbyConditionMonitor(applicationContext) }
+    private var activationState = AutomaticActivationState()
+    private var screenSaverStatus by mutableStateOf(ScreenSaverStatus.Unknown)
+    private var notificationsAllowed by mutableStateOf(false)
+    private var fullScreenIntentAllowed by mutableStateOf(true)
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE).edit {
+            putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
+        }
+        if (!granted) Log.i(TAG, "Notification permission was not granted")
+        refreshNotificationAccess()
+        synchronizeChargingActivationFromUi()
+    }
+
+    private val standbyLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == StandbyActivity.RESULT_MANUAL_EXIT) {
+            activationState = AutomaticActivationDecider.manualExit(activationState)
+        } else if (result.resultCode == StandbyActivity.RESULT_AUTOMATIC_EXIT) {
+            activationState = AutomaticActivationDecider.automaticExit(activationState)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.settings
+                        .filterNotNull()
+                        .map { settings -> settings.autoActivation }
+                        .distinctUntilChanged()
+                        .collect { autoActivation -> synchronizeChargingActivationFromUi(autoActivation) }
+                }
+                combine(
+                    viewModel.settings.filterNotNull(),
+                    conditionMonitor.observeUpdates(),
+                ) { settings, update -> settings.autoActivation to update }
+                    .collect { (autoActivation, update) ->
+                        val decision = AutomaticActivationDecider.update(
+                            state = activationState,
+                            autoActivation = autoActivation,
+                            conditionUpdate = update,
+                        )
+                        activationState = decision.state
+                        if (decision.shouldOpen) {
+                            standbyLauncher.launch(
+                                Intent(this@MainActivity, StandbyActivity::class.java)
+                                    .putExtra(StandbyActivity.EXTRA_OPENED_AUTOMATICALLY, true),
+                            )
+                        }
+                    }
+            }
+        }
+
+        setContent {
+            StandbyTheme {
+                val settings by viewModel.settings.collectAsStateWithLifecycle()
+                val actions = remember(viewModel) {
+                    SettingsActions(
+                        onStartStandby = {
+                            startActivity(Intent(this, StandbyActivity::class.java))
+                        },
+                        onAutoActivation = { enabled ->
+                            viewModel.setAutoActivation(enabled)
+                            synchronizeChargingActivationFromUi(enabled)
+                            if (enabled) requestNotificationAccess()
+                        },
+                        onNotificationsPermission = ::requestNotificationAccess,
+                        onFullScreenIntentPermission = ::openFullScreenIntentSettings,
+                        onKeepScreenOn = viewModel::setKeepScreenOn,
+                        onScreenOffDelay = viewModel::setScreenOffDelay,
+                        onConfigureScreenSaver = ::openScreenSaverSettings,
+                        onTimeFormat = viewModel::setTimeFormat,
+                        onClockStyle = viewModel::setClockStyle,
+                        onTheme = viewModel::setTheme,
+                        onShowDate = viewModel::setShowDate,
+                        onShowWeekday = viewModel::setShowWeekday,
+                        onShowCalendar = viewModel::setShowCalendar,
+                        onShowMusic = viewModel::setShowMusic,
+                        onShowNotifications = viewModel::setShowNotifications,
+                        onReset = viewModel::reset,
+                    )
+                }
+                SettingsScreen(
+                    settings = settings,
+                    actions = actions,
+                    screenSaverStatus = screenSaverStatus,
+                    notificationsAllowed = notificationsAllowed,
+                    fullScreenIntentAllowed = fullScreenIntentAllowed,
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        screenSaverStatus = readScreenSaverStatus()
+        refreshNotificationAccess()
+        synchronizeChargingActivationFromUi()
+    }
+
+    private fun readScreenSaverStatus(): ScreenSaverStatus {
+        val configuredComponents = try {
+            Settings.Secure.getString(contentResolver, SCREEN_SAVER_COMPONENTS_KEY)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Could not read selected screen saver", error)
+            return ScreenSaverStatus.Unknown
+        } ?: return ScreenSaverStatus.Unknown
+        if (configuredComponents.isBlank()) return ScreenSaverStatus.Unknown
+
+        val standbyComponent = ComponentName(this, StandbyDreamService::class.java)
+        val isStandbySelected = configuredComponents
+            .split(':')
+            .mapNotNull { componentName -> ComponentName.unflattenFromString(componentName) }
+            .any { it == standbyComponent }
+        return if (isStandbySelected) ScreenSaverStatus.StandbySelected else ScreenSaverStatus.OtherSelected
+    }
+
+    private fun openScreenSaverSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
+        } catch (error: ActivityNotFoundException) {
+            Log.w(TAG, "Dream settings are unavailable; opening display settings", error)
+            try {
+                startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+            } catch (fallbackError: ActivityNotFoundException) {
+                Log.e(TAG, "No system screen is available to configure the screen saver", fallbackError)
+            }
+        }
+    }
+
+    private fun refreshNotificationAccess() {
+        notificationsAllowed = try {
+            NotificationManagerCompat.from(this).areNotificationsEnabled() &&
+                (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Could not check notification permission", error)
+            false
+        }
+
+        fullScreenIntentAllowed = if (Build.VERSION.SDK_INT < 34) {
+            true
+        } else {
+            try {
+                getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+            } catch (error: SecurityException) {
+                Log.e(TAG, "Could not check full-screen intent access", error)
+                false
+            }
+        }
+    }
+
+    private fun synchronizeChargingActivationFromUi() {
+        synchronizeChargingActivationFromUi(viewModel.settings.value?.autoActivation)
+    }
+
+    private fun synchronizeChargingActivationFromUi(autoActivation: Boolean?) {
+        if (autoActivation == null) return
+        (application as StandbyApp).container.chargingActivationScheduler.synchronize(
+            autoActivation = autoActivation,
+            consumeCurrentSession = true,
+        )
+    }
+
+    private fun requestNotificationAccess() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            val requestedBefore = getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false)
+            if (requestedBefore && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                openAppNotificationSettings()
+            } else {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            return
+        }
+
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            openAppNotificationSettings()
+        }
+    }
+
+    private fun openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT < 34) return
+        try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                    .setData("package:$packageName".toUri()),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Log.w(TAG, "Full-screen intent settings are unavailable; opening app notification settings", error)
+            openAppNotificationSettings()
+        } catch (error: SecurityException) {
+            Log.w(TAG, "Could not open full-screen intent settings; opening app notification settings", error)
+            openAppNotificationSettings()
+        }
+    }
+
+    private fun openAppNotificationSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Log.w(TAG, "App notification settings are unavailable; opening app details", error)
+            openAppDetailsSettings()
+        } catch (error: SecurityException) {
+            Log.w(TAG, "Could not open app notification settings; opening app details", error)
+            openAppDetailsSettings()
+        }
+    }
+
+    private fun openAppDetailsSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "No settings screen is available for notification access", error)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied opening app settings", error)
+        }
+    }
+
+    private companion object {
+        const val TAG = "StandbyActivation"
+        const val SCREEN_SAVER_COMPONENTS_KEY = "screensaver_components"
+        const val PERMISSION_PREFS = "permission_requests"
+        const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
+    }
+}

@@ -1,0 +1,141 @@
+package dev.standby.platform.dream
+
+import android.content.res.Configuration
+import android.service.dreams.DreamService
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.standby.domain.DeviceOrientation
+import dev.standby.domain.StandbyCondition
+import dev.standby.domain.StandbyConditionUpdate
+import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.UserSettings
+import dev.standby.platform.device.StandbyConditionMonitor
+import dev.standby.presentation.standby.StandbyHostSurface
+import dev.standby.presentation.standby.StandbyScreen
+import dev.standby.presentation.standby.StandbyViewModel
+import dev.standby.presentation.standby.rotatedLandscape
+import dev.standby.presentation.standby.clock.ClockView
+import dev.standby.presentation.theme.StandbyTheme
+
+class StandbyDreamService : DreamService() {
+    private lateinit var composeHost: DreamComposeHost
+    private lateinit var standbyViewModel: StandbyViewModel
+
+    private val conditionMonitor by lazy { StandbyConditionMonitor(applicationContext) }
+
+    override fun onCreate() {
+        super.onCreate()
+        composeHost = DreamComposeHost(application)
+        composeHost.onCreate()
+        standbyViewModel = composeHost.getStandbyViewModel()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isInteractive = true
+        isFullscreen = true
+        isScreenBright = true
+
+        val composeView = ComposeView(this)
+        composeHost.installOn(composeView)
+        composeView.setContent {
+            StandbyTheme {
+                DreamContent(
+                    viewModel = standbyViewModel,
+                    conditionMonitor = conditionMonitor,
+                    onNightStyleChanged = { nightStyle -> isScreenBright = !nightStyle },
+                    onScreenOff = { finish() },
+                )
+            }
+        }
+        setContentView(composeView)
+    }
+
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        composeHost.onDreamingStarted()
+    }
+
+    override fun onDreamingStopped() {
+        composeHost.onDreamingStopped()
+        super.onDreamingStopped()
+    }
+
+    override fun onDestroy() {
+        composeHost.onDestroy()
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun DreamContent(
+    viewModel: StandbyViewModel,
+    conditionMonitor: StandbyConditionMonitor,
+    onNightStyleChanged: (Boolean) -> Unit,
+    onScreenOff: () -> Unit,
+) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val conditionUpdates = remember(conditionMonitor) { conditionMonitor.observeUpdates() }
+    val update by conditionUpdates.collectAsStateWithLifecycle(
+        initialValue = StandbyConditionUpdate(StandbyCondition.Inactive, isInitial = true),
+    )
+    val activeSettings = settings ?: UserSettings()
+    val configuration = LocalConfiguration.current
+    val isPortraitWindow = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    val isLandscapeWindow = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val showFullExperience = settings?.autoActivation == true && update.condition.isActive &&
+        (isPortraitWindow || isLandscapeWindow)
+
+    SideEffect { onNightStyleChanged(activeSettings.clockStyle == ClockStyle.Night) }
+
+    StandbyHostSurface(
+        screenOffDelay = activeSettings.screenOffDelay,
+        onScreenOff = onScreenOff,
+    ) {
+        Crossfade(
+            targetState = showFullExperience,
+            animationSpec = tween(durationMillis = 400),
+            label = "dreamContent",
+        ) { showExperience ->
+            if (showExperience) {
+                if (isPortraitWindow) {
+                    val rotation = when (update.condition.landscapeSide) {
+                        DeviceOrientation.LandscapeLeft -> -90
+                        DeviceOrientation.LandscapeRight,
+                        DeviceOrientation.Portrait,
+                        DeviceOrientation.Flat,
+                        DeviceOrientation.Unknown,
+                        null -> 90
+                    }
+                    Box(Modifier.fillMaxSize().rotatedLandscape(rotation)) {
+                        StandbyScreen(
+                            settings = activeSettings,
+                            musicUiState = viewModel.musicUiState,
+                            calendarUiState = viewModel.calendarUiState,
+                            notificationsUiState = viewModel.notificationsUiState,
+                        )
+                    }
+                } else {
+                    StandbyScreen(
+                        settings = activeSettings,
+                        musicUiState = viewModel.musicUiState,
+                        calendarUiState = viewModel.calendarUiState,
+                        notificationsUiState = viewModel.notificationsUiState,
+                    )
+                }
+            } else {
+                ClockView(settings = activeSettings, isVisible = true)
+            }
+        }
+    }
+}

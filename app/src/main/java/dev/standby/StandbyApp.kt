@@ -1,0 +1,42 @@
+package dev.standby
+
+import android.app.Application
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.standby.data.settings.SettingsRepository
+import dev.standby.platform.charging.ChargingActivationScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+
+class StandbyApp : Application() {
+    lateinit var container: AppContainer
+        private set
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        applicationScope.launch {
+            container.settingsRepository.settings.collect { settings ->
+                container.chargingActivationScheduler.synchronize(
+                    autoActivation = settings.autoActivation,
+                    consumeCurrentSession = false,
+                )
+            }
+        }
+    }
+}
+
+/** Manual dependency container (see DECISIONS.md D-002). One instance per process. */
+class AppContainer(context: Context) {
+    val settingsRepository = SettingsRepository(
+        PreferenceDataStoreFactory.create {
+            context.preferencesDataStoreFile(AppConfig.SETTINGS_FILE)
+        }
+    )
+    val chargingActivationScheduler = ChargingActivationScheduler(context)
+}

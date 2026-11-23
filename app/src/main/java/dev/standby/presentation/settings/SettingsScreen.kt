@@ -1,0 +1,296 @@
+package dev.standby.presentation.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import dev.standby.R
+import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.ScreenOffDelay
+import dev.standby.domain.model.ThemeOption
+import dev.standby.domain.model.TimeFormat
+import dev.standby.domain.model.UserSettings
+import dev.standby.presentation.components.ActionRow
+import dev.standby.presentation.components.OptionRow
+import dev.standby.presentation.components.RowDivider
+import dev.standby.presentation.components.SettingsSection
+import dev.standby.presentation.components.SwitchRow
+import dev.standby.presentation.theme.StandbyTheme
+
+/** All callbacks the settings screen can trigger. Keeps the screen free of ViewModel references. */
+data class SettingsActions(
+    val onStartStandby: () -> Unit = {},
+    val onAutoActivation: (Boolean) -> Unit = {},
+    val onNotificationsPermission: () -> Unit = {},
+    val onFullScreenIntentPermission: () -> Unit = {},
+    val onKeepScreenOn: (Boolean) -> Unit = {},
+    val onScreenOffDelay: (ScreenOffDelay) -> Unit = {},
+    val onConfigureScreenSaver: () -> Unit = {},
+    val onTimeFormat: (TimeFormat) -> Unit = {},
+    val onClockStyle: (ClockStyle) -> Unit = {},
+    val onTheme: (ThemeOption) -> Unit = {},
+    val onShowDate: (Boolean) -> Unit = {},
+    val onShowWeekday: (Boolean) -> Unit = {},
+    val onShowCalendar: (Boolean) -> Unit = {},
+    val onShowMusic: (Boolean) -> Unit = {},
+    val onShowNotifications: (Boolean) -> Unit = {},
+    val onReset: () -> Unit = {},
+)
+
+enum class ScreenSaverStatus { StandbySelected, OtherSelected, Unknown }
+
+@Composable
+fun SettingsScreen(
+    settings: UserSettings?,
+    actions: SettingsActions,
+    screenSaverStatus: ScreenSaverStatus = ScreenSaverStatus.Unknown,
+    notificationsAllowed: Boolean = false,
+    fullScreenIntentAllowed: Boolean = true,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        if (settings != null) {
+            SettingsContent(
+                settings,
+                actions,
+                screenSaverStatus,
+                notificationsAllowed,
+                fullScreenIntentAllowed,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsContent(
+    settings: UserSettings,
+    actions: SettingsActions,
+    screenSaverStatus: ScreenSaverStatus,
+    notificationsAllowed: Boolean,
+    fullScreenIntentAllowed: Boolean,
+) {
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 640.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = insets.calculateTopPadding() + 32.dp,
+            bottom = insets.calculateBottomPadding() + 32.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
+    ) {
+        item {
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = actions.onStartStandby,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+            ) {
+                Text(stringResource(R.string.action_start_standby), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+
+        item {
+            SettingsSection(stringResource(R.string.section_behavior)) {
+                SwitchRow(
+                    title = stringResource(R.string.setting_auto_activation),
+                    subtitle = stringResource(R.string.setting_auto_activation_desc),
+                    checked = settings.autoActivation,
+                    onCheckedChange = actions.onAutoActivation,
+                )
+                if (settings.autoActivation) {
+                    RowDivider()
+                    ActionRow(
+                        title = stringResource(R.string.setting_notification_permission),
+                        subtitle = stringResource(
+                            if (notificationsAllowed) R.string.notification_permission_allowed
+                            else R.string.action_allow_notifications,
+                        ),
+                        onClick = actions.onNotificationsPermission,
+                    )
+                    RowDivider()
+                    ActionRow(
+                        title = stringResource(R.string.setting_full_screen_notification_permission),
+                        subtitle = stringResource(
+                            if (fullScreenIntentAllowed) R.string.full_screen_intent_allowed
+                            else R.string.action_allow_full_screen_intent,
+                        ),
+                        onClick = actions.onFullScreenIntentPermission,
+                    )
+                }
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_keep_screen_on),
+                    checked = settings.keepScreenOn,
+                    onCheckedChange = actions.onKeepScreenOn,
+                )
+                RowDivider()
+                OptionRow(
+                    title = stringResource(R.string.setting_screen_off_delay),
+                    selected = settings.screenOffDelay,
+                    options = ScreenOffDelay.entries,
+                    label = { stringResource(it.labelRes()) },
+                    onSelect = actions.onScreenOffDelay,
+                )
+            }
+        }
+
+        item {
+            SettingsSection(stringResource(R.string.section_screensaver)) {
+                val statusLabel = when (screenSaverStatus) {
+                    ScreenSaverStatus.StandbySelected -> R.string.screensaver_selected_standby
+                    ScreenSaverStatus.OtherSelected -> R.string.screensaver_selected_other
+                    ScreenSaverStatus.Unknown -> R.string.screensaver_unavailable
+                }
+                Text(
+                    stringResource(statusLabel),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+                Text(
+                    stringResource(R.string.screensaver_instructions),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+                Button(
+                    onClick = actions.onConfigureScreenSaver,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.action_configure_screensaver))
+                }
+            }
+        }
+
+        item {
+            SettingsSection(stringResource(R.string.section_clock)) {
+                OptionRow(
+                    title = stringResource(R.string.setting_clock_style),
+                    selected = settings.clockStyle,
+                    options = ClockStyle.entries,
+                    label = { stringResource(it.labelRes()) },
+                    onSelect = actions.onClockStyle,
+                )
+                RowDivider()
+                OptionRow(
+                    title = stringResource(R.string.setting_theme),
+                    selected = settings.theme,
+                    options = ThemeOption.entries,
+                    label = { stringResource(it.labelRes()) },
+                    onSelect = actions.onTheme,
+                )
+                RowDivider()
+                OptionRow(
+                    title = stringResource(R.string.setting_time_format),
+                    selected = settings.timeFormat,
+                    options = TimeFormat.entries,
+                    label = { stringResource(it.labelRes()) },
+                    onSelect = actions.onTimeFormat,
+                )
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_date),
+                    checked = settings.showDate,
+                    onCheckedChange = actions.onShowDate,
+                )
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_weekday),
+                    checked = settings.showWeekday,
+                    onCheckedChange = actions.onShowWeekday,
+                )
+            }
+        }
+
+        item {
+            SettingsSection(stringResource(R.string.section_modules)) {
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_music),
+                    checked = settings.showMusic,
+                    onCheckedChange = actions.onShowMusic,
+                )
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_calendar),
+                    checked = settings.showCalendar,
+                    onCheckedChange = actions.onShowCalendar,
+                )
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_notifications),
+                    checked = settings.showNotifications,
+                    onCheckedChange = actions.onShowNotifications,
+                )
+            }
+        }
+
+        item {
+            SettingsSection(stringResource(R.string.section_other)) {
+                ActionRow(
+                    title = stringResource(R.string.setting_reset),
+                    onClick = { confirmReset = true },
+                )
+            }
+        }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(stringResource(R.string.reset_title)) },
+            text = { Text(stringResource(R.string.reset_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    actions.onReset()
+                    confirmReset = false
+                }) { Text(stringResource(R.string.action_reset)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 1400)
+@Composable
+private fun SettingsScreenPreview() {
+    StandbyTheme { SettingsScreen(UserSettings(), SettingsActions()) }
+}

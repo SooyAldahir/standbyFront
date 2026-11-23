@@ -1,0 +1,169 @@
+package dev.standby.presentation.standby
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.standby.R
+import dev.standby.domain.model.UserSettings
+import dev.standby.presentation.standby.calendar.CalendarUiState
+import dev.standby.presentation.standby.calendar.CalendarView
+import dev.standby.presentation.standby.clock.ClockView
+import dev.standby.presentation.standby.music.MusicControlCallbacks
+import dev.standby.presentation.standby.music.MusicUiState
+import dev.standby.presentation.standby.music.MusicView
+import dev.standby.presentation.standby.notifications.NotificationsUiState
+import dev.standby.presentation.standby.notifications.NotificationsView
+import dev.standby.presentation.theme.Black
+import kotlinx.coroutines.delay
+
+/** Shared Standby surface. State and actions are supplied by its host. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun StandbyScreen(
+    settings: UserSettings?,
+    musicUiState: MusicUiState,
+    calendarUiState: CalendarUiState,
+    notificationsUiState: NotificationsUiState,
+    musicCallbacks: MusicControlCallbacks = MusicControlCallbacks(),
+) {
+    var indicatorRequest by remember { mutableIntStateOf(0) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Black)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(pass = PointerEventPass.Initial, requireUnconsumed = false)
+                    indicatorRequest++
+                    var isPressed: Boolean
+                    do {
+                        isPressed = awaitPointerEvent(pass = PointerEventPass.Initial)
+                            .changes.any { it.pressed }
+                    } while (isPressed)
+                }
+            },
+    ) {
+        if (settings != null) {
+            val pages = remember(settings) { visiblePages(settings) }
+            val pagerState = rememberPagerState(pageCount = { pages.size })
+            var showPageIndicator by remember { mutableStateOf(false) }
+
+            LaunchedEffect(pagerState.currentPage, indicatorRequest, pages.size) {
+                if (pages.size > 1) {
+                    showPageIndicator = true
+                    delay(3_000L)
+                    showPageIndicator = false
+                } else {
+                    showPageIndicator = false
+                }
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                key = { index -> pages[index].name },
+                userScrollEnabled = pages.size > 1,
+            ) { pageIndex ->
+                val page = pages[pageIndex]
+                val pageDescription = when (page) {
+                    StandbyPage.Clock -> stringResource(R.string.standby_clock_page)
+                    StandbyPage.Music -> stringResource(R.string.standby_music_page)
+                    StandbyPage.Calendar -> stringResource(R.string.standby_calendar_page)
+                    StandbyPage.Notifications -> stringResource(R.string.standby_notifications_page)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics { contentDescription = pageDescription },
+                ) {
+                    when (page) {
+                        StandbyPage.Clock -> ClockView(
+                            settings = settings,
+                            isVisible = pagerState.currentPage == pageIndex,
+                        )
+
+                        StandbyPage.Music -> MusicView(
+                            state = musicUiState,
+                            callbacks = musicCallbacks,
+                        )
+
+                        StandbyPage.Calendar -> CalendarView(
+                            state = calendarUiState,
+                            isVisible = pagerState.currentPage == pageIndex,
+                        )
+
+                        StandbyPage.Notifications -> NotificationsView(state = notificationsUiState)
+                    }
+                }
+            }
+
+            if (pages.size > 1) {
+                AnimatedVisibility(
+                    visible = showPageIndicator,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = fadeIn(animationSpec = tween(durationMillis = 180)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 620)),
+                ) {
+                    val indicatorDescription = stringResource(
+                        R.string.standby_page_indicator,
+                        pagerState.currentPage + 1,
+                        pages.size,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .padding(bottom = 26.dp, start = 16.dp, end = 16.dp, top = 12.dp)
+                            .semantics {
+                                contentDescription = indicatorDescription
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        pages.indices.forEach { index ->
+                            if (index > 0) Spacer(Modifier.width(7.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(if (index == pagerState.currentPage) 6.dp else 5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.White.copy(alpha = if (index == pagerState.currentPage) 0.4f else 0.19f),
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

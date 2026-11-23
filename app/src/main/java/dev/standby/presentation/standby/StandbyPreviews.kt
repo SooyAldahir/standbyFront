@@ -1,0 +1,184 @@
+package dev.standby.presentation.standby
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.UserSettings
+import dev.standby.presentation.standby.calendar.CalendarUiState
+import dev.standby.presentation.standby.calendar.CalendarView
+import dev.standby.presentation.standby.clock.ClockView
+import dev.standby.presentation.standby.music.MusicControlCallbacks
+import dev.standby.presentation.standby.music.MusicUiState
+import dev.standby.presentation.standby.music.MusicView
+import dev.standby.presentation.standby.notifications.NotificationsUiState
+import dev.standby.presentation.standby.notifications.NotificationsView
+import dev.standby.presentation.standby.sample.SampleModuleData
+import dev.standby.presentation.theme.StandbyTheme
+import java.time.LocalDateTime
+
+private val previewTime = LocalDateTime.of(2026, 11, 22, 21, 8)
+
+@Composable
+private fun ClockPreview(style: ClockStyle) {
+    StandbyTheme {
+        ClockView(
+            settings = UserSettings(clockStyle = style),
+            isVisible = false,
+            nowOverride = previewTime,
+        )
+    }
+}
+
+@Preview(name = "Minimal · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun MinimalClockLandscapePreview() = ClockPreview(ClockStyle.Minimal)
+
+@Preview(name = "Minimal · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun MinimalClockWidePreview() = ClockPreview(ClockStyle.Minimal)
+
+@Preview(name = "Bold · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun BoldClockLandscapePreview() = ClockPreview(ClockStyle.Bold)
+
+@Preview(name = "Bold · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun BoldClockWidePreview() = ClockPreview(ClockStyle.Bold)
+
+@Preview(name = "Elegant · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun ElegantClockLandscapePreview() = ClockPreview(ClockStyle.Elegant)
+
+@Preview(name = "Elegant · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun ElegantClockWidePreview() = ClockPreview(ClockStyle.Elegant)
+
+@Preview(name = "Date Focused · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun DateFocusedClockLandscapePreview() = ClockPreview(ClockStyle.DateFocused)
+
+@Preview(name = "Date Focused · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun DateFocusedClockWidePreview() = ClockPreview(ClockStyle.DateFocused)
+
+@Preview(name = "Night · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun NightClockLandscapePreview() = ClockPreview(ClockStyle.Night)
+
+@Preview(name = "Night · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun NightClockWidePreview() = ClockPreview(ClockStyle.Night)
+
+@Preview(name = "Standby · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun StandbyLandscapePreview() {
+    StandbyPagerPreview()
+}
+
+@Preview(name = "Standby · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun StandbyWidePreview() {
+    StandbyPagerPreview()
+}
+
+@Composable
+private fun StandbyPagerPreview() {
+    StandbyTheme {
+        StandbyScreen(
+            settings = UserSettings(showMusic = true, showCalendar = true, showNotifications = true),
+            musicUiState = SampleModuleData.music,
+            calendarUiState = SampleModuleData.calendar,
+            notificationsUiState = SampleModuleData.notifications,
+        )
+    }
+}
+
+@Preview(name = "Música · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun MusicLandscapePreview() = SampleMusicPreview()
+
+@Preview(name = "Música · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun MusicWidePreview() = SampleMusicPreview()
+
+@Preview(name = "Música vacía · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun EmptyMusicLandscapePreview() = EmptyMusicPreview()
+
+@Preview(name = "Música vacía · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun EmptyMusicWidePreview() = EmptyMusicPreview()
+
+@Composable
+private fun SampleMusicPreview() {
+    StandbyTheme {
+        MusicView(SampleModuleData.music, callbacks = MusicControlCallbacks())
+    }
+}
+
+@Composable
+private fun EmptyMusicPreview() {
+    StandbyTheme {
+        MusicView(MusicUiState(mediaInfo = null, artwork = null), callbacks = MusicControlCallbacks())
+    }
+}
+
+@Preview(name = "Calendario · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun CalendarLandscapePreview() = SampleCalendarPreview()
+
+@Preview(name = "Calendario · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun CalendarWidePreview() = SampleCalendarPreview()
+
+@Preview(name = "Calendario vacío · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun EmptyCalendarLandscapePreview() = EmptyCalendarPreview()
+
+@Preview(name = "Calendario vacío · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun EmptyCalendarWidePreview() = EmptyCalendarPreview()
+
+@Composable
+private fun SampleCalendarPreview() {
+    StandbyTheme {
+        CalendarView(SampleModuleData.calendar, isVisible = false)
+    }
+}
+
+@Composable
+private fun EmptyCalendarPreview() {
+    StandbyTheme {
+        CalendarView(CalendarUiState(upcomingEvents = emptyList()), isVisible = false)
+    }
+}
+
+@Preview(name = "Notificaciones · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun NotificationsLandscapePreview() = SampleNotificationsPreview()
+
+@Preview(name = "Notificaciones · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun NotificationsWidePreview() = SampleNotificationsPreview()
+
+@Preview(name = "Notificaciones vacías · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun EmptyNotificationsLandscapePreview() = EmptyNotificationsPreview()
+
+@Preview(name = "Notificaciones vacías · 16:9", widthDp = 800, heightDp = 450)
+@Composable
+private fun EmptyNotificationsWidePreview() = EmptyNotificationsPreview()
+
+@Composable
+private fun SampleNotificationsPreview() {
+    StandbyTheme {
+        NotificationsView(SampleModuleData.notifications)
+    }
+}
+
+@Composable
+private fun EmptyNotificationsPreview() {
+    StandbyTheme {
+        NotificationsView(NotificationsUiState(notifications = emptyList()))
+    }
+}

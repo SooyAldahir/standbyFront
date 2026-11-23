@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Standby</string>
+
+    <string name="action_start_standby">Iniciar Standby</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_reset">Restablecer</string>
+
+    <string name="section_behavior">Comportamiento</string>
+    <string name="section_clock">Reloj</string>
+    <string name="section_modules">Módulos</string>
+    <string name="section_other">Otros</string>
+    <string name="section_screensaver">Salvapantallas</string>
+
+    <string name="setting_notification_permission">Notificaciones</string>
+    <string name="setting_full_screen_notification_permission">Notificaciones a pantalla completa</string>
+    <string name="notification_permission_allowed">Permitidas</string>
+    <string name="action_allow_notifications">Toca para permitirlas</string>
+    <string name="full_screen_intent_allowed">Permitidas</string>
+    <string name="action_allow_full_screen_intent">Toca para permitirlas</string>
+    <string name="activation_notification_channel">Activación de Standby</string>
+    <string name="activation_notification_title">Standby</string>
+    <string name="activation_notification_text">Standby listo. Toca para iniciar</string>
+
+    <string name="setting_auto_activation">Activación automática</string>
+    <string name="setting_auto_activation_desc">Al cargar en horizontal (app abierta y salvapantallas)</string>
+    <string name="setting_keep_screen_on">Mantener pantalla encendida</string>
+    <string name="setting_screen_off_delay">Apagar pantalla tras</string>
+    <string name="screen_off_never">Nunca</string>
+    <string name="screen_off_30_minutes">30 minutos</string>
+    <string name="screen_off_1_hour">1 hora</string>
+    <string name="screen_off_2_hours">2 horas</string>
+    <string name="screensaver_selected_standby">Standby está seleccionado</string>
+    <string name="screensaver_selected_other">Otro salvapantallas seleccionado</string>
+    <string name="screensaver_unavailable">No se pudo comprobar</string>
+    <string name="action_configure_screensaver">Configurar salvapantallas</string>
+    <string name="screensaver_instructions">Elige Standby y "Cuándo iniciar → Mientras se carga".</string>
+    <string name="setting_clock_style">Estilo</string>
+    <string name="setting_theme">Color</string>
+    <string name="setting_time_format">Formato de hora</string>
+    <string name="setting_show_date">Mostrar fecha</string>
+    <string name="setting_show_weekday">Mostrar día de la semana</string>
+    <string name="setting_show_music">Música</string>
+    <string name="setting_show_calendar">Calendario</string>
+    <string name="setting_show_notifications">Notificaciones</string>
+    <string name="setting_reset">Restablecer configuración</string>
+
+    <string name="reset_title">¿Restablecer configuración?</string>
+    <string name="reset_message">Todos los ajustes volverán a sus valores predeterminados.</string>
+
+    <string name="time_format_system">Sistema</string>
+    <string name="time_format_12">12 horas</string>
+    <string name="time_format_24">24 horas</string>
+
+    <string name="clock_style_minimal">Minimalista</string>
+    <string name="clock_style_bold">Números grandes</string>
+    <string name="clock_style_elegant">Elegante</string>
+    <string name="clock_style_date">Con fecha</string>
+    <string name="clock_style_night">Nocturno</string>
+
+    <string name="theme_mono">Blanco</string>
+    <string name="theme_amber">Ámbar</string>
+    <string name="theme_ice">Azul hielo</string>
+    <string name="theme_mint">Menta</string>
+
+    <string name="standby_page_indicator">Página %1$d de %2$d</string>
+    <string name="standby_clock_page">Reloj</string>
+    <string name="standby_music_page">Música</string>
+    <string name="standby_calendar_page">Calendario</string>
+    <string name="standby_notifications_page">Notificaciones</string>
+    <string name="clock_time_description">Hora actual: %1$s %2$s</string>
+    <string name="clock_time_description_24">Hora actual: %1$s</string>
+
+    <string name="music_empty_title">Nada en reproducción</string>
+    <string name="music_artwork_description">Portada de %1$s</string>
+    <string name="music_artwork_placeholder">Portada de música no disponible</string>
+    <string name="music_previous">Pista anterior</string>
+    <string name="music_play">Reproducir</string>
+    <string name="music_pause">Pausar</string>
+    <string name="music_next">Pista siguiente</string>
+
+    <string name="calendar_empty_title">Sin eventos próximos</string>
+    <string name="calendar_today">Hoy</string>
+    <string name="calendar_all_day">Todo el día</string>
+
+    <string name="notifications_empty_title">Sin notificaciones</string>
+    <string name="notification_app_icon_description">Icono de %1$s</string>
+</resources>
