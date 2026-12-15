@@ -1,3 +1,153 @@
+# Standby (Android)
+
+Aplicación Android nativa (Kotlin + Jetpack Compose) que convierte el teléfono en una pantalla de mesita inteligente cuando carga en horizontal: reloj con cinco estilos, música con letras opcionales, calendario y notificaciones recientes. Pensada para pantallas AMOLED, sin backend, sin analítica y con privacidad local.
+
+---
+
+## Instalación y uso
+
+### Requisitos
+
+- **Dispositivo:** Android 10 (API 29) o superior. Probada en Samsung Galaxy S25 Ultra (SM-S938B, One UI).
+- **Para compilar desde el código fuente:**
+  - Android Studio 2026.2.2 o superior (JBR 25 incluido) y Android SDK instalado (con `sdk.dir` definido en `local.properties` en la raíz del proyecto, archivo ignorado por Git).
+  - `adb` (en `~/Library/Android/sdk/platform-tools`) si quieres instalar por USB.
+
+### Compilación (debug y release)
+
+En macOS con Android Studio, exporta el JBR antes de invocar Gradle:
+
+```bash
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+```
+
+#### Compilar APK debug
+
+```bash
+./gradlew assembleDebug
+```
+
+El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
+
+#### Compilar APK release (con R8 y reducción de recursos)
+
+El tipo `release` activa R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) y aplica `app/proguard-rules.pro`.
+
+1. **Crear un keystore local** (una sola vez, fuera del repositorio o con un nombre `.jks` ignorado por `.gitignore`):
+
+   ```bash
+   keytool -genkeypair -v \
+     -keystore standby-release.jks \
+     -storetype PKCS12 \
+     -keyalg RSA \
+     -keysize 2048 \
+     -validity 10000 \
+     -alias standby
+   ```
+
+2. **Configurar `keystore.properties`** en la raíz del proyecto a partir de `keystore.properties.example` (ambos `keystore.properties` y `*.jks`/`*.keystore` están en `.gitignore`; nunca guardes contraseñas en el repositorio):
+
+   ```properties
+   storeFile=/ruta/absoluta/o/relativa/a/standby-release.jks
+   storePassword=tu_contrasena_del_keystore
+   keyAlias=standby
+   keyPassword=tu_contrasena_de_la_clave
+   ```
+
+3. **Compilar release:**
+
+   ```bash
+   ./gradlew assembleRelease
+   ```
+
+   - Si `keystore.properties` existe y está completo, se genera el APK firmado en `app/build/outputs/apk/release/app-release.apk`.
+   - Si `keystore.properties` no existe, la compilación no falla y genera un APK sin firmar (`app-release-unsigned.apk`), que no se podrá instalar en un dispositivo hasta firmarlo.
+
+#### Pruebas y análisis estático
+
+```bash
+./gradlew testDebugUnitTest lintDebug
+```
+
+### Instalación en el dispositivo
+
+- **Con `adb` (recomendado):** evita el bloqueo de *Ajustes restringidos* de Android 13+.
+  ```bash
+  # Debug (compila e instala)
+  ./gradlew installDebug
+
+  # O instalando directamente el APK debug o release firmado
+  adb install -r app/build/outputs/apk/release/app-release.apk
+  ```
+- **Copiando el APK manualmente (sideload):** copia `app-release.apk` (o `app-debug.apk`) al teléfono, ábrelo desde el gestor de archivos y autoriza *Instalar aplicaciones desconocidas* si Android lo solicita.
+
+### "Ajustes restringidos" en Android 13+ (acceso a notificaciones)
+
+En Android 13 o superior, si instalas el APK manualmente fuera de una tienda (sin usar `adb install`), el sistema bloquea por seguridad el interruptor de **Acceso a notificaciones** (necesario para los módulos de Notificaciones y Música).
+
+Para desbloquearlo:
+1. Abre **Ajustes → Aplicaciones → Standby** (o mantén pulsado el icono de la app → **Info de la app**).
+2. Toca el menú **⋮** en la esquina superior derecha.
+3. Pulsa **Permitir ajustes restringidos** y autentícate con huella/PIN.
+4. Vuelve a Standby y concede el **Acceso a notificaciones**.
+
+> **Nota para Samsung One UI:** en algunos modelos con One UI la opción **Permitir ajustes restringidos** del menú **⋮** solo aparece después de intentar activar una primera vez el acceso a notificaciones y ver el aviso de ajuste restringido. Si instalas con `adb install`, este paso no hace falta.
+
+### Activar el salvapantallas y la activación automática
+
+1. **Salvapantallas del sistema (vía principal):**
+   - Ve a **Ajustes → Pantalla → Salvapantallas → Standby** (o toca el botón **Configurar salvapantallas** dentro de Standby).
+   - En **Cuándo iniciar**, selecciona **Mientras se carga**.
+2. **Activación automática al cargar:**
+   - Deja activado **Activación automática** en Standby.
+   - **Con la app abierta:** entra y sale sola al conectar el cargador y girar el teléfono a horizontal (con *debounce* e histéresis para evitar parpadeos).
+   - **Con la app cerrada:** además de que el sistema lance el salvapantallas cuando se apaga la pantalla, Standby programa un trabajo de `JobScheduler` al cargar que publica una notificación a pantalla completa para lanzar el salvapantallas de forma inmediata. Para ello, concede **Notificaciones** y **Notificaciones a pantalla completa** desde las filas correspondientes en la pantalla de ajustes de Standby.
+
+### Permisos utilizados
+
+Todos los permisos declarados en `app/src/main/AndroidManifest.xml`:
+
+| Permiso / declaración | Tipo | Para qué se usa | Cuándo se pide |
+|---|---|---|---|
+| `POST_NOTIFICATIONS` | Runtime (Android 13+) | Publicar la notificación que lanza Standby automáticamente al conectar el cargador con la app cerrada. | Al activar **Activación automática** o desde la fila *Notificaciones* en ajustes. |
+| `USE_FULL_SCREEN_INTENT` | Acceso especial (Android 14+) | Permitir que la notificación de activación al cargar abra Standby directamente sobre la pantalla apagada o bloqueada. | El usuario lo concede en Ajustes desde la fila *Notificaciones a pantalla completa* (visible con *Activación automática* activa). |
+| `RECEIVE_BOOT_COMPLETED` | Normal | Mantener programado tras reiniciar el dispositivo el trabajo persistente de `JobScheduler` para la activación al cargar. | Concedido al instalar; solo se programa el trabajo si *Activación automática* está activa. |
+| `READ_CALENDAR` | Runtime (peligroso) | Leer los eventos de los próximos 7 días en calendarios visibles (solo lectura). | Solo al activar el módulo **Calendario** o al pulsar el botón de permiso en la vista de Calendario. |
+| `INTERNET` | Normal | Consultar letras de canciones en `lrclib.net`. | Declarado en el manifest, pero **nunca se realiza ninguna conexión** salvo que el usuario active explícitamente *Buscar letras con LRCLIB* (desactivado por defecto) y la vista de Música esté visible o en transición. |
+| `BIND_NOTIFICATION_LISTENER_SERVICE` (`StandbyNotificationListener`) | Acceso especial | Leer las notificaciones activas (en memoria) y consultar/controlar las sesiones multimedia de otras apps mediante `MediaSessionManager`. | Cuando el usuario activa **Notificaciones** o **Música**, mediante el botón *Conceder* que abre el acceso a notificaciones del sistema. |
+| `BIND_DREAM_SERVICE` (`StandbyDreamService`) | Del sistema | Registrar Standby como salvapantallas interactivo de Android. | Nunca se pide en diálogo; el usuario elige Standby en *Ajustes → Pantalla → Salvapantallas*. |
+| `BIND_JOB_SERVICE` (`ChargingActivationJobService`) | Del sistema | Permitir que `JobScheduler` ejecute el trabajo de activación al cargar. | Interno del sistema; no requiere acción del usuario. |
+| `<queries>` (`MAIN` / `LAUNCHER`) | Visibilidad de paquetes (Android 11+) | Resolver el nombre y el icono de las apps que reproducen música o emiten notificaciones sin usar `QUERY_ALL_PACKAGES`. | Implícito en el manifest. |
+
+- **No se solicitan:** `RECORD_AUDIO` (micrófono), `SYSTEM_ALERT_WINDOW` (superposición), `WAKE_LOCK`, `FOREGROUND_SERVICE*` ni `QUERY_ALL_PACKAGES`.
+- **Privacidad y copias de seguridad:** `android:allowBackup="false"`, `android:fullBackupContent="false"` y `res/xml/data_extraction_rules.xml` excluyen todos los datos de copias en la nube y transferencias entre dispositivos (API 29+). Las notificaciones y la caché de letras viven únicamente en memoria y nunca se escriben en disco.
+
+### Funciones disponibles
+
+- **Reloj:** 5 estilos (*Minimalista*, *Números grandes*, *Elegante*, *Con fecha* y *Nocturno*), formato de 12/24 h o del sistema, fecha y día de la semana configurables, y 4 colores de acento aplicados únicamente al reloj. El estilo *Nocturno* tiñe toda la experiencia de rojo y reduce el brillo.
+- **Protección de pantalla AMOLED:** fondo negro puro, *pixel shift* sutil (hasta 5 dp cada 3 min), opción de mantener pantalla encendida y temporizador de apagado automático (*Nunca*, *30 min*, *1 h*, *2 h*, reiniciado al tocar).
+- **Música:** muestra portada, título, artista, app reproductora, tiempos transcurrido/total y controles (*anterior*, *reproducir/pausar*, *siguiente*) según las acciones que exponga la sesión activa. Incluye fondo desenfocado derivado de la portada (compatible desde API 29) y una barra de progreso en forma de onda.
+- **Letras (opcional, LRCLIB):** desactivadas por defecto. Al activarlas, consulta `lrclib.net` (`/api/get` y respaldo `/api/search` a ±3 s, timeout de 5 s, caché LRU en memoria de 20 canciones). Soporta letras sincronizadas (LRC y enhanced LRC con marcas por palabra), letras planas e indicación de pista instrumental, con efecto karaoke y persistencia en memoria del modo letra al cambiar de canción.
+- **Calendario:** muestra la fecha actual, el próximo evento destacado y los eventos de los próximos 7 días de calendarios visibles (excluyendo cancelados), incluyendo eventos de día completo y multi-día.
+- **Notificaciones:** muestra hasta 20 notificaciones recientes en memoria (excluyendo la propia app, servicios en primer plano, notificaciones continuas, resúmenes de grupo y controles multimedia), respetando la visibilidad privada/secreta y permitiendo ocultar entradas en Standby mediante pulsación larga.
+- **Activación automática y manual:** botón *Iniciar Standby* para uso inmediato, entrada/salida automática con la app abierta, salvapantallas del sistema (incluso rotando el contenido ±90° si la rotación automática está bloqueada) y lanzamiento al conectar el cargador con la app cerrada.
+
+### Limitaciones conocidas
+
+- **Activación del salvapantallas por el sistema:** Android solo lanza el `DreamService` cuando la pantalla se apaga por inactividad según el tiempo de espera configurado (en Samsung, pulsar el botón de encendido muestra el Always On Display propio). Además, algunos fabricantes ocultan el menú de salvapantallas.
+- **Activación inmediata con la app cerrada:** depende de `JobScheduler` (`requiresCharging`), cuya latencia controla el sistema (puede variar de segundos a minutos), y de una notificación con *full-screen intent*. En Android 14+ requiere autorizar *Notificaciones a pantalla completa*; si el teléfono está desbloqueado y en uso, aparece como notificación emergente en lugar de interrumpir la pantalla.
+- **Protección de batería de Samsung (límite al 80 %):** cuando el sistema detiene la carga al alcanzar el límite, el estado pasa a `NOT_CHARGING`, pero el cable sigue conectado (`EXTRA_PLUGGED`); Standby sigue considerándolo conectado a propósito.
+- **Letras vía LRCLIB:** la cobertura y exactitud dependen por completo del catálogo público de LRCLIB; requiere conexión a internet y enviar título, artista, álbum y duración únicamente cuando el usuario activa la opción.
+- **Karaoke estimado por reparto fonético:** cuando una letra LRC solo trae marcas por línea (sin marcas de palabra `<mm:ss.xx>`), el progreso carácter a carácter se estima mediante pesos fonéticos y una curva temporal; no analiza el audio real.
+- **Onda de progreso decorativa:** la barra de onda usa una huella determinista por canción y pulsa mientras se reproduce; no lee la salida de audio del sistema para evitar pedir el permiso de micrófono (`RECORD_AUDIO`).
+- **Metadatos multimedia según el reproductor:** algunas apps o navegadores no exponen portada, duración o posición; la interfaz tolera campos ausentes.
+- **Notificaciones en Android 15+:** el sistema oculta automáticamente contenidos sensibles (como códigos OTP) a los listeners de notificaciones. Ocultar una notificación en Standby solo la retira de la vista de Standby, no de la barra del sistema.
+- **Orientación fija en pantallas grandes (Android 16+):** `StandbyActivity` fija `sensorLandscape`, pero Android 16+ ignora las orientaciones fijas en pantallas de ≥ 600 dp (tablets o plegables desplegados); en teléfonos como el S25 Ultra se sigue aplicando.
+- **Brillo mínimo en modo nocturno:** el nivel real de atenuación depende del panel y de las políticas del fabricante.
+- **Clima:** no incluido en esta versión.
+
+---
+
 # standbyFront
 # PROMPT MAESTRO — ANDROID STANDBY EXPERIENCE
 

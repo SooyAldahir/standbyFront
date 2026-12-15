@@ -1,0 +1,70 @@
+# Matriz de pruebas manuales — Standby (Fase 5.1)
+
+Dispositivo de referencia: **Samsung Galaxy S25 Ultra (SM-S938B, One UI)**.
+Marca cada fila en la columna **Resultado S25 Ultra** con `OK`, `Fallo` (y breve nota) o `N/A`.
+
+## Activación automática, carga y orientación
+
+| Caso | Pasos | Resultado esperado | Resultado S25 Ultra |
+|---|---|---|---|
+| Carga y desconexión (app abierta) | Abre Standby (pantalla de ajustes) con *Activación automática* activada. Coloca el teléfono en horizontal y conecta el cargador. Espera ~2 s. Después desconecta el cargador. | Entra automáticamente en `StandbyActivity` tras ~1,5 s estable. Al desconectar el cargador sale de inmediato. | |
+| Protección de batería (carga detenida al 80 %) | Con la protección de batería activa y la carga detenida al 80 % pero el cable conectado, coloca el teléfono en horizontal. | Se sigue considerando conectado (`EXTRA_PLUGGED`) y Standby permanece activo sin salir. | |
+| Orientación horizontal / vertical | En Standby abierto automáticamente (cargando), gira el teléfono a vertical y mantén >1 s. Vuelve a girar a horizontal (~2 s). | Sale tras ~1 s en vertical y vuelve a entrar tras ~1,5 s en horizontal. | |
+| Cambio de lado horizontal (`LandscapeLeft` ↔ `LandscapeRight`) | Con Standby activo en horizontal (cargando), gira el teléfono 180° al otro lado horizontal. | No se cierra Standby; la orientación se adapta al nuevo lado sin parpadeos. | |
+| Movimientos leves / plano sobre la mesa | Con Standby activo en horizontal, muévelo ligeramente (<30°) y luego apóyalo plano boca arriba sobre una mesa. | La histéresis evita cierres por movimientos pequeños; plano sobre la mesa conserva el último estado estable. | |
+| Salida manual y re-armado | Deja que Standby se abra solo al cargar en horizontal. Cierra manualmente Standby (botón atrás/cerrar) manteniendo el cable y horizontal. Después gira a vertical (o desconecta) y vuelve a horizontal cargando. | Tras salir a mano no se reabre en bucle. Vuelve a abrirse automáticamente solo después de que la condición haya pasado a inactiva. | |
+| Rotación automática **activada** (Dream) | Activa la rotación automática del sistema. Configura Standby como salvapantallas (*Mientras se carga*). Conecta el cargador en horizontal y deja que arranque el salvapantallas (o usa *Vista previa*). | El salvapantallas muestra la experiencia completa en horizontal nativa (sin rotación artificial), con gestos y pager operativos. | |
+| Rotación automática **desactivada** (Dream) | Desactiva la rotación automática del sistema. Conecta el cargador y coloca el teléfono en horizontal (prueba ambos lados) cuando arranque el salvapantallas. | Aunque la ventana del dream siga en vertical, el contenido completo se dibuja rotado ±90° según el lado y los gestos del pager responden en la orientación correcta. En vertical muestra solo el reloj. | |
+| App cerrada (pantalla bloqueada/apagada) | Con *Activación automática*, *Notificaciones* y *Notificaciones a pantalla completa* activas, cierra Standby por completo de recientes. Bloquea y apaga la pantalla. Coloca el teléfono en horizontal y conecta el cargador. | `JobScheduler` dispara la activación y abre Standby (salvapantallas o `StandbyActivity`) sin tener que abrir la app manualmente. Anotar latencia aproximada. | |
+| App cerrada (pantalla encendida en uso) | Con Standby cerrado y la pantalla desbloqueada en otra app, conecta el cargador. | No interrumpe bruscamente la app en uso; aparece la notificación emergente *"Standby listo. Toca para iniciar"* y al tocarla abre Standby. | |
+| Activación automática desactivada | Desactiva *Activación automática* en ajustes. Conecta el cargador en horizontal con la app abierta y también en el salvapantallas. | Con la app abierta no entra solo; en el salvapantallas muestra únicamente el reloj y no dispara la notificación al cargar. | |
+
+## Permisos
+
+| Caso | Pasos | Resultado esperado | Resultado S25 Ultra |
+|---|---|---|---|
+| `POST_NOTIFICATIONS` concedido / denegado / denegado permanentemente | Al activar *Activación automática*: 1) deniega la primera vez; 2) vuelve a intentar y deniega permanentemente; 3) toca la fila *Notificaciones* para abrir ajustes del sistema y concédelo. | La fila refleja el estado (*Toca para permitirlas* vs *Permitidas*); tras denegación permanente abre los ajustes de notificaciones de la app sin crash. | |
+| `USE_FULL_SCREEN_INTENT` (Android 14+) | Con *Activación automática* activa, toca *Notificaciones a pantalla completa*, revoca el permiso y vuelve; luego concédelo y vuelve. | El subtítulo cambia entre *Toca para permitirlas* y *Permitidas* al volver a la pantalla de ajustes. | |
+| Acceso a notificaciones (sideload / ajustes restringidos) | Instala el APK release por copia manual (si aplica). Activa *Música* o *Notificaciones* y pulsa *Conceder*. Desbloquea *Permitir ajustes restringidos* en *Info de la app → ⋮* y activa Standby en Acceso a notificaciones. | Con acceso denegado, Música y Notificaciones muestran su aviso correspondiente y el botón de acceso. Al concederlo, el estado pasa a *Concedido* y ambos módulos muestran datos reales. | |
+| `READ_CALENDAR` concedido / denegado / denegado permanentemente | Activa *Calendario*: 1) deniega el diálogo; 2) vuelve a pedirlo desde Ajustes o desde Calendar View y deniega definitivamente; 3) pulsa *Abrir ajustes* y concédelo. | Muestra estados diferenciados (*denegado* vs *denegado permanentemente*), ofrece abrir los ajustes de la app y al concederlo carga los eventos inmediatamente al volver. | |
+
+## Música y letras
+
+| Caso | Pasos | Resultado esperado | Resultado S25 Ultra |
+|---|---|---|---|
+| Sin sesión de música activa | Con acceso a notificaciones concedido y sin ningún reproductor activo, abre la página de Música en Standby. | Muestra el estado vacío *"Nada en reproducción"* con fondo negro AMOLED y sin controles rotos. | |
+| Sesión sin metadatos | Reproduce audio desde una fuente sin título/artista (p. ej. un reproductor web básico o audio sin etiquetas) y abre Música. | Muestra el aviso *"La sesión activa no comparte los datos de la canción"* sin cerrar la app ni mostrar valores `null`. | |
+| Sesión sin portada | Reproduce una pista local o streaming sin carátula de álbum y abre Música. | Muestra el icono sustituto de portada, fondo negro AMOLED puro (sin artefactos) y el resto de metadatos y controles operativos. | |
+| Reproducción normal con portada y controles | Reproduce una canción en Spotify / YouTube Music con portada. Prueba *Pausa/Reproducir*, *Siguiente* y *Anterior*. | Muestra carátula grande a la izquierda, fondo desenfocado con scrim oscuro, barra de onda animada solo al reproducir, tiempos transcurrido/total actualizándose cada segundo y controles funcionales. | |
+| Letras desactivadas (LRCLIB opt-in off) | Con *Buscar letras con LRCLIB* desactivado, abre Música con una canción en reproducción. | No realiza peticiones de red ni muestra el botón/panel de letras. | |
+| Letra sincronizada (LRC) y karaoke | Activa *Buscar letras con LRCLIB*. Reproduce una canción conocida con letra sincronizada y toca *Ver letras*. | Cambia suavemente a cabecera compacta con miniatura, muestra la letra sincronizada con la línea activa centrada verticalmente (incluidas primera y última línea) y progreso karaoke carácter a carácter fluido. | |
+| Letra plana (sin tiempos) | Reproduce una canción que solo tenga letra plana en LRCLIB y abre *Ver letras*. | Muestra la letra desplazable en formato de texto plano sin errores de sincronización. | |
+| Pista instrumental | Reproduce una pista instrumental reconocida por LRCLIB con *Ver letras* activo. | Muestra el estado *"Pista instrumental"* dentro del panel de letra sin perder el modo letra. | |
+| Sin letra encontrada / sin red | 1) Reproduce una pista inexistente en LRCLIB; 2) desactiva Wi-Fi y datos móviles y cambia a otra canción no cacheada. | Muestra *"No se encontraron letras"* o *"No se pudieron cargar las letras"* (sin crash ni bloqueo) tras el timeout de 5 s; el modo letra sigue seleccionado. | |
+| Cambio de canción | Con Música en modo portada y luego en modo letra, salta a la siguiente canción desde Standby y también desde la app reproductora. | Actualiza título, artista, portada, huella de onda y fondo con crossfade; si estaba en modo letra, permanece en modo letra y carga/cancela limpiamente la letra de la nueva canción. | |
+
+## Calendario
+
+| Caso | Pasos | Resultado esperado | Resultado S25 Ultra |
+|---|---|---|---|
+| Calendario con permiso denegado | Activa *Calendario*, deniega `READ_CALENDAR` y ve a la página de Calendario en Standby. | Muestra el estado de permiso requerido con botón para solicitarlo o abrir ajustes. | |
+| Calendario vacío | Con permiso concedido y sin eventos en los próximos 7 días, abre Calendar View. | Muestra la fecha actual y el estado discreto *"Sin eventos próximos"*. | |
+| Calendario con eventos (normales, día completo y multi-día) | Crea un evento hoy con hora, un evento de todo el día y un evento multi-día en los próximos 7 días (más uno cancelado o en calendario oculto). Abre Calendar View. | Muestra el próximo evento destacado y la lista ordenada; los eventos de día completo muestran *"Todo el día"*; los cancelados y de calendarios ocultos no aparecen. Al añadir/editar un evento, la vista se actualiza sola. | |
+
+## Notificaciones
+
+| Caso | Pasos | Resultado esperado | Resultado S25 Ultra |
+|---|---|---|---|
+| Notificaciones normales y filtrado | Con *Notificaciones* activado y acceso concedido, recibe notificaciones de mensajería/otras apps mientras reproduces música y tienes notificaciones continuas/en curso. | Muestra hasta 20 notificaciones recientes con icono, nombre de app, título, texto resumido y hora. Excluye la propia Standby, controles multimedia, servicios en primer plano, resúmenes de grupo y ongoing. | |
+| Notificaciones privadas / secretas | En el sistema, configura una app con contenido oculto en pantalla de bloqueo (`PRIVATE`) o recibe una notificación `SECRET`. | Las `PRIVATE` muestran `publicVersion` o *"Contenido oculto"*; las `SECRET` no se muestran. | |
+| Ocultar notificación y desactivar módulo | En Notifications View, mantén pulsada una notificación para ocultarla. Luego desactiva el interruptor *Notificaciones* en ajustes y vuelve a activarlo. | Ocultar la retira solo de Standby (sigue en la barra del sistema). Al desactivar el módulo se vacía la lista en memoria. | |
+
+## Personalización, estilo nocturno, pantalla y restablecimiento
+
+| Caso | Pasos | Resultado esperado | Resultado S25 Ultra |
+|---|---|---|---|
+| Estilos de reloj, acento, formato 12/24 h, fecha y día | Cambia cada uno de los 5 estilos, los 4 colores de acento, 12/24 h y los switches de fecha y día. Verifica en `StandbyActivity` y en el salvapantallas. | Todos los cambios se reflejan en Activity y Dream. El color de acento tiñe únicamente el reloj; Música mantiene blanco/grises neutros. | |
+| Estilo nocturno | Selecciona el estilo de reloj *Nocturno*. Abre `StandbyActivity` y también el salvapantallas. Después sal de Standby. | Toda la experiencia (reloj, música, calendario, notificaciones) se renderiza en rojo, sin fondo desenfocado de portada, y el brillo desciende en Activity (0,05) y en Dream (`isScreenBright = false`). Al salir, el brillo del sistema se restaura. | |
+| Restablecer ajustes y persistencia | Cambia varios ajustes, cierra la app desde recientes y ábrela de nuevo. Después toca *Restablecer configuración*, cancela una vez y luego confirma. | Los ajustes persisten tras cerrar y reabrir la app (también en build release con R8). Al confirmar el restablecimiento, todos vuelven a sus valores por defecto (incluyendo *Buscar letras con LRCLIB* desactivado). | |
+| Mantener pantalla encendida y apagado tras X minutos | 1) Desactiva *Mantener pantalla encendida* y abre Standby. 2) Actívalo y selecciona *Apagar pantalla tras: 30 minutos*; toca la pantalla antes de que venza el tiempo y vuelve a dejarlo sin tocar. | Sin *Mantener pantalla encendida*, la pantalla respeta el tiempo de espera del sistema. Con el temporizador activo, la pantalla permanece encendida y se apaga tras el plazo configurado (reiniciando la cuenta al tocar). | |
+| Pixel shift | Deja Standby abierto en el reloj durante al menos 6–10 minutos observando la posición respecto a los bordes. | El contenido se desplaza sutilmente (hasta 5 dp cada 3 min) de forma suave y sin cortes ni desbordamientos. | |

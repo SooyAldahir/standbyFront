@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** Sprint 4.3 implementado en `sprint/4.3-music-polish`; compilación, tests y lint verificados; pendiente de validación en el S25 Ultra.
-**Siguiente paso:** validar la vista de Música pulida (cabecera compacta, onda, karaoke, persistencia de letras, colores neutros y fondo desenfocado) en el S25 Ultra.
+**Fase actual:** Sprint 6.1 (Preparación de la entrega) implementado en `sprint/6.1-release`; builds debug/release con R8, tests unitarios y lint verificados. Pendiente de ejecución de la matriz manual (5.1) y perfilado (5.2) en el S25 Ultra.
+**Siguiente paso:** ejecutar la matriz de pruebas manuales (`docs/TEST_MATRIX.md`) y el análisis de rendimiento (Fase 5.2) en el S25 Ultra.
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -152,17 +152,20 @@ Cambios respecto al plan del `README.md`, con su motivo:
 - [ ] **Pendiente:** prueba visual y de fluidez en el S25 Ultra
 
 ### Fase 5 — Pruebas y optimización
-- [ ] 5.1 Matriz funcional del README (carga, orientación, permisos denegados, sin metadatos, etc.)
+- [ ] 5.1 Matriz funcional del README → lista de casos preparada en `docs/TEST_MATRIX.md`; **pendiente** ejecución en el S25 Ultra
 - [ ] 5.2 Memoria (Profiler), batería, recomposiciones (Layout Inspector), tamaños de pantalla, API 29 frente a la última
 
 ### Fase 6 — Entrega
-- [ ] APK debug y release (firma con keystore local fuera del repo, R8 activado)
-- [ ] Instrucciones de instalación (incluidos los "ajustes restringidos") y documentación de permisos
-- [ ] Registro de funciones y limitaciones conocidas en el README
+**Sprint 6.1 · Preparación de la entrega** (D-018)
+- [x] Build release con R8 (`isMinifyEnabled = true`, `isShrinkResources = true`, `app/proguard-rules.pro` mínimo para los enums persistidos en DataStore) y firma opcional desde `keystore.properties` fuera del repo + plantilla `keystore.properties.example`
+- [x] Eliminado el aviso de lint `DataExtractionRules`: `res/xml/data_extraction_rules.xml` excluye todo de `cloud-backup` y `device-transfer`, acompañado de `android:allowBackup="false"` y `android:fullBackupContent="false"` (API 29–30)
+- [x] Instrucciones de compilación, instalación (incluidos "ajustes restringidos" de Android 13+ / One UI), salvapantallas, tabla real de permisos, funciones disponibles y limitaciones conocidas en `README.md`
+- [x] Matriz de pruebas manuales (Fase 5.1) creada en `docs/TEST_MATRIX.md`
+- Verificación (2026-12-15): `assembleDebug` ✅ (36 MB) · `assembleRelease` ✅ con R8 (2,9 MB sin firmar) · sin avisos `w:` de Kotlin ni avisos de R8 · `testDebugUnitTest` ✅ 97/97 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes (eliminado `DataExtractionRules`)
 
 ---
 
 ## Problemas abiertos
 - (Proceso) El sandbox de Codex no puede ejecutar Gradle (bloqueos en `~/.gradle` y sockets locales). Mientras siga así, el Tech Lead ejecuta la compilación, las pruebas y lint tras cada entrega.
 - Android Studio 2025.2.2 podría no sincronizar con AGP 9.5. Gradle por línea de comandos funciona; si Studio falla al abrir el proyecto, hay que actualizarlo.
-- El APK debug pesa unos 36 MB (sin R8). Se reducirá en la Fase 6 al activar minify en release.
+- El APK debug pesa ~36 MB (sin R8); el APK release con R8 y reducción de recursos baja a ~2,9 MB (resuelto en Sprint 6.1).
