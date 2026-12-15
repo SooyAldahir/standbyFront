@@ -86,4 +86,10 @@
 
     <string name="notifications_empty_title">Sin notificaciones</string>
     <string name="notification_app_icon_description">Icono de %1$s</string>
+    <string name="notification_hidden_content">Contenido oculto</string>
+    <string name="notification_access_title">Acceso a notificaciones</string>
+    <string name="notification_access_granted">Concedido</string>
+    <string name="notification_access_grant">Conceder</string>
+    <string name="notification_access_required">Activa el acceso a notificaciones en los ajustes de Standby</string>
+    <string name="notification_hide_action">Ocultar</string>
 </resources>

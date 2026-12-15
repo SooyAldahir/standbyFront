@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** 2 completada (2026-11-23). Pendiente de autorización: Fase 3, Sprint 3.1 (notificaciones reales).
-**Siguiente paso:** con autorización del usuario, preparar el brief del Sprint 3.1 para Codex.
+**Fase actual:** 3 — Sprint 3.1 en curso (delegado a Codex). Fases 0–2 commiteadas en la rama `fase-1-2` (923984d, 255114c).
+**Siguiente paso:** el Sprint 3.1 está verificado; falta probarlo en el S25 Ultra con notificaciones reales.
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -95,10 +95,14 @@ Cambios respecto al plan del `README.md`, con su motivo:
 
 ### Fase 3 — Integraciones Android
 **Sprint 3.1 · Notificaciones**
-- [ ] `StandbyNotificationListener` + `NotificationRepository` en memoria
-- [ ] Flujo de autorización y estado del permiso en ajustes
-- [ ] Filtros (ongoing, grupos, media), visibilidad privada/secreta, ocultar y desactivar
-- [ ] Icono y nombre de la app (`<queries>`)
+- [x] `StandbyNotificationListener` (eventos en `Dispatchers.IO`) + `NotificationRepository` en memoria (máximo 20, claves ocultas, vaciado al desactivar)
+- [x] `NotificationSnapshot` + mapper puro: descarta la app propia, ongoing, resúmenes, servicios en primer plano, media, secretas y vacías; las privadas usan `publicVersion` o "Contenido oculto"; `VISIBILITY_NO_OVERRIDE` se trata como privada
+- [x] Nombre e icono de la app (caché LRU de 30) con `<queries>` MAIN/LAUNCHER; ocultar con pulsación larga + acción de accesibilidad
+- [x] Fila "Acceso a notificaciones" en ajustes (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` con alternativa)
+- [x] Notificaciones eliminadas de `SampleModuleData` (D-010)
+- Implementado por Codex en 2 rondas. Ronda 1: no compilaba (import de `ApplicationInfo`, constante `@hide` `EXTRA_BUILDER_APPLICATION_INFO`, `distinctUntilChanged` sobre `StateFlow`, parámetro del ViewModel no declarado como propiedad). En esa ronda Codex corrigió además un fallo real: `VISIBILITY_PUBLIC` se clasificaba como privada
+- Verificación del Tech Lead (2026-11-23): `assembleDebug` ✅ sin avisos de Kotlin · tests 59/59 ✅ · `lintDebug` ✅ 3 avisos aceptados · alcance respetado · privacidad revisada (sin APIs de persistencia y sin contenido en logs)
+- [ ] **Pendiente:** prueba en el S25 Ultra
 
 **Sprint 3.2 · Música**
 - [ ] `MediaSessionSource`: sesión activa, cambios de sesión y de metadatos

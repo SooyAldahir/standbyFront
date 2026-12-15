@@ -4,12 +4,8 @@ package dev.standby.presentation.standby.sample
 import dev.standby.domain.model.CalendarEvent
 import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.PlaybackStatus
-import dev.standby.domain.model.StandbyNotification
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.music.MusicUiState
-import dev.standby.presentation.standby.notifications.NotificationUiItem
-import dev.standby.presentation.standby.notifications.NotificationsUiState
-import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -30,10 +26,6 @@ object SampleModuleData {
 
     val calendar = CalendarUiState(
         upcomingEvents = sampleEvents(),
-    )
-
-    val notifications = NotificationsUiState(
-        notifications = sampleNotifications(),
     )
 
     private fun sampleEvents(): List<CalendarEvent> {
@@ -76,49 +68,4 @@ object SampleModuleData {
         )
     }
 
-    private fun sampleNotifications(): List<NotificationUiItem> {
-        val now = Instant.now()
-        return listOf(
-            StandbyNotification(
-                key = "sample:message",
-                packageName = "dev.standby.samplemessages",
-                appName = "Mensajes",
-                title = "Elena",
-                text = "¿Te parece si nos vemos un poco más tarde?",
-                postedAt = now.minusSeconds(4 * 60L),
-            ),
-            StandbyNotification(
-                key = "sample:home",
-                packageName = "dev.standby.samplehome",
-                appName = "Casa",
-                title = "Rutina de tarde",
-                text = "Las luces del salón están listas para encenderse.",
-                postedAt = now.minusSeconds(17 * 60L),
-            ),
-            StandbyNotification(
-                key = "sample:reminder",
-                packageName = "dev.standby.samplereminders",
-                appName = "Recordatorios",
-                title = "Una pausa breve",
-                text = "Tómate unos minutos antes de continuar.",
-                postedAt = now.minusSeconds(41 * 60L),
-            ),
-            StandbyNotification(
-                key = "sample:mail",
-                packageName = "dev.standby.samplemail",
-                appName = "Correo",
-                title = "Resumen semanal",
-                text = "Tu resumen está listo para cuando tengas tiempo.",
-                postedAt = now.minusSeconds(68 * 60L),
-            ),
-            StandbyNotification(
-                key = "sample:weather",
-                packageName = "dev.standby.sampleweather",
-                appName = "Tiempo",
-                title = "Tarde templada",
-                text = "El resto del día se mantiene estable.",
-                postedAt = now.minusSeconds(2 * 60 * 60L),
-            ),
-        ).map { NotificationUiItem(notification = it, appIcon = null) }
-    }
 }

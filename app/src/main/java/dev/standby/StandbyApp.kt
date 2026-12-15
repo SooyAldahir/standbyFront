@@ -4,8 +4,11 @@ import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.settings.SettingsRepository
 import dev.standby.platform.charging.ChargingActivationScheduler
+import dev.standby.platform.notifications.NotificationAccessState
+import dev.standby.platform.notifications.NotificationDisplayInfoCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,6 +25,7 @@ class StandbyApp : Application() {
         container = AppContainer(this)
         applicationScope.launch {
             container.settingsRepository.settings.collect { settings ->
+                container.notificationRepository.setEnabled(settings.showNotifications)
                 container.chargingActivationScheduler.synchronize(
                     autoActivation = settings.autoActivation,
                     consumeCurrentSession = false,
@@ -39,4 +43,7 @@ class AppContainer(context: Context) {
         }
     )
     val chargingActivationScheduler = ChargingActivationScheduler(context)
+    val notificationRepository = NotificationRepository()
+    val notificationAccessState = NotificationAccessState(context)
+    val notificationDisplayInfoCache = NotificationDisplayInfoCache(context)
 }

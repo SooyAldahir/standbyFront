@@ -2,6 +2,7 @@ package dev.standby.presentation.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,6 +47,7 @@ data class SettingsActions(
     val onStartStandby: () -> Unit = {},
     val onAutoActivation: (Boolean) -> Unit = {},
     val onNotificationsPermission: () -> Unit = {},
+    val onOpenNotificationListenerSettings: () -> Unit = {},
     val onFullScreenIntentPermission: () -> Unit = {},
     val onKeepScreenOn: (Boolean) -> Unit = {},
     val onScreenOffDelay: (ScreenOffDelay) -> Unit = {},
@@ -69,6 +71,7 @@ fun SettingsScreen(
     actions: SettingsActions,
     screenSaverStatus: ScreenSaverStatus = ScreenSaverStatus.Unknown,
     notificationsAllowed: Boolean = false,
+    notificationListenerAccessGranted: Boolean = false,
     fullScreenIntentAllowed: Boolean = true,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -78,6 +81,7 @@ fun SettingsScreen(
                 actions,
                 screenSaverStatus,
                 notificationsAllowed,
+                notificationListenerAccessGranted,
                 fullScreenIntentAllowed,
             )
         }
@@ -90,6 +94,7 @@ private fun SettingsContent(
     actions: SettingsActions,
     screenSaverStatus: ScreenSaverStatus,
     notificationsAllowed: Boolean,
+    notificationListenerAccessGranted: Boolean,
     fullScreenIntentAllowed: Boolean,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -257,6 +262,13 @@ private fun SettingsContent(
                     checked = settings.showNotifications,
                     onCheckedChange = actions.onShowNotifications,
                 )
+                if (settings.showNotifications) {
+                    RowDivider()
+                    NotificationListenerAccessRow(
+                        isGranted = notificationListenerAccessGranted,
+                        onGrant = actions.onOpenNotificationListenerSettings,
+                    )
+                }
             }
         }
 
@@ -286,6 +298,33 @@ private fun SettingsContent(
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
+    }
+}
+
+@Composable
+private fun NotificationListenerAccessRow(isGranted: Boolean, onGrant: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.notification_access_title),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        if (isGranted) {
+            Text(
+                text = stringResource(R.string.notification_access_granted),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Button(onClick = onGrant) {
+                Text(stringResource(R.string.notification_access_grant))
+            }
+        }
     }
 }
 

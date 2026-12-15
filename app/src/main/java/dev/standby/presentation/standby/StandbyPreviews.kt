@@ -88,7 +88,7 @@ private fun StandbyPagerPreview() {
             settings = UserSettings(showMusic = true, showCalendar = true, showNotifications = true),
             musicUiState = SampleModuleData.music,
             calendarUiState = SampleModuleData.calendar,
-            notificationsUiState = SampleModuleData.notifications,
+            notificationsUiState = NotificationsUiState(notifications = emptyList()),
         )
     }
 }
@@ -172,7 +172,7 @@ private fun EmptyNotificationsWidePreview() = EmptyNotificationsPreview()
 @Composable
 private fun SampleNotificationsPreview() {
     StandbyTheme {
-        NotificationsView(SampleModuleData.notifications)
+        NotificationsView(NotificationsUiState(notifications = emptyList()))
     }
 }
 

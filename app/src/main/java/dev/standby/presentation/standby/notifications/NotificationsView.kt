@@ -1,7 +1,9 @@
 package dev.standby.presentation.standby.notifications
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +29,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,8 +47,16 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @Composable
-fun NotificationsView(state: NotificationsUiState, modifier: Modifier = Modifier) {
+fun NotificationsView(
+    state: NotificationsUiState,
+    modifier: Modifier = Modifier,
+    onHideNotification: (String) -> Unit = {},
+) {
     val locale = LocalConfiguration.current.locales[0]
+    if (!state.hasNotificationAccess) {
+        NotificationAccessRequiredView(modifier)
+        return
+    }
     val recentNotifications = state.notifications
         .sortedByDescending { it.notification.postedAt }
         .take(5)
@@ -62,22 +74,47 @@ fun NotificationsView(state: NotificationsUiState, modifier: Modifier = Modifier
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             items(recentNotifications, key = { it.notification.key }) { item ->
-                NotificationRow(item = item, bodyMaxLines = bodyMaxLines, locale = locale)
+                NotificationRow(
+                    item = item,
+                    bodyMaxLines = bodyMaxLines,
+                    locale = locale,
+                    onHide = { onHideNotification(item.notification.key) },
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NotificationRow(item: NotificationUiItem, bodyMaxLines: Int, locale: Locale) {
+private fun NotificationRow(
+    item: NotificationUiItem,
+    bodyMaxLines: Int,
+    locale: Locale,
+    onHide: () -> Unit,
+) {
     val notification = item.notification
     val timeText = notification.postedAt.atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    val hideLabel = stringResource(R.string.notification_hide_action)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = 3.dp)
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(hideLabel) {
+                        onHide()
+                        true
+                    },
+                )
+            }
+            .combinedClickable(
+                onClick = {},
+                onLongClickLabel = hideLabel,
+                onLongClick = onHide,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIcon(
@@ -162,6 +199,17 @@ private fun EmptyNotificationsView(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
             text = stringResource(R.string.notifications_empty_title),
+            color = TextSecondary,
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+@Composable
+private fun NotificationAccessRequiredView(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(R.string.notification_access_required),
             color = TextSecondary,
             style = MaterialTheme.typography.titleMedium,
         )

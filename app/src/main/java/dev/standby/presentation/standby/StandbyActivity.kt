@@ -71,6 +71,7 @@ class StandbyActivity : ComponentActivity() {
         setContent {
             StandbyTheme {
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
+                val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
                 val activeSettings = settings ?: UserSettings()
                 StandbyHostSurface(
                     screenOffDelay = activeSettings.screenOffDelay,
@@ -90,7 +91,8 @@ class StandbyActivity : ComponentActivity() {
                         settings = activeSettings,
                         musicUiState = viewModel.musicUiState,
                         calendarUiState = viewModel.calendarUiState,
-                        notificationsUiState = viewModel.notificationsUiState,
+                        notificationsUiState = notificationsUiState,
+                        onHideNotification = viewModel::hideNotification,
                     )
                 }
             }

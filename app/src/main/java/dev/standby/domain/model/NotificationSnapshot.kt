@@ -1,0 +1,24 @@
+package dev.standby.domain.model
+
+import java.time.Instant
+
+/** Android-free notification data used by the privacy and filtering rules. */
+data class NotificationSnapshot(
+    val key: String,
+    val packageName: String,
+    val isOngoing: Boolean,
+    val isGroupSummary: Boolean,
+    val isForegroundService: Boolean,
+    val hasMediaSession: Boolean,
+    val visibility: NotificationVisibility,
+    val title: String?,
+    val text: String?,
+    val bigText: String?,
+    val hasPublicVersion: Boolean,
+    val publicTitle: String?,
+    val publicText: String?,
+    val publicBigText: String?,
+    val postTime: Instant,
+)
+
+enum class NotificationVisibility { Public, Private, Secret }

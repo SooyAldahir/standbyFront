@@ -31,6 +31,7 @@ import dev.standby.domain.AutomaticActivationState
 import dev.standby.StandbyApp
 import dev.standby.platform.device.StandbyConditionMonitor
 import dev.standby.platform.dream.StandbyDreamService
+import dev.standby.platform.notifications.StandbyNotificationListener
 import dev.standby.presentation.standby.StandbyActivity
 import dev.standby.presentation.theme.StandbyTheme
 import kotlinx.coroutines.flow.combine
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var activationState = AutomaticActivationState()
     private var screenSaverStatus by mutableStateOf(ScreenSaverStatus.Unknown)
     private var notificationsAllowed by mutableStateOf(false)
+    private var notificationListenerAccessGranted by mutableStateOf(false)
     private var fullScreenIntentAllowed by mutableStateOf(true)
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -114,6 +116,7 @@ class MainActivity : ComponentActivity() {
                             if (enabled) requestNotificationAccess()
                         },
                         onNotificationsPermission = ::requestNotificationAccess,
+                        onOpenNotificationListenerSettings = ::openNotificationListenerSettings,
                         onFullScreenIntentPermission = ::openFullScreenIntentSettings,
                         onKeepScreenOn = viewModel::setKeepScreenOn,
                         onScreenOffDelay = viewModel::setScreenOffDelay,
@@ -134,6 +137,7 @@ class MainActivity : ComponentActivity() {
                     actions = actions,
                     screenSaverStatus = screenSaverStatus,
                     notificationsAllowed = notificationsAllowed,
+                    notificationListenerAccessGranted = notificationListenerAccessGranted,
                     fullScreenIntentAllowed = fullScreenIntentAllowed,
                 )
             }
@@ -178,6 +182,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshNotificationAccess() {
+        val notificationAccessState = (application as StandbyApp).container.notificationAccessState
+        notificationAccessState.refresh()
+        notificationListenerAccessGranted = notificationAccessState.granted.value
+
         notificationsAllowed = try {
             NotificationManagerCompat.from(this).areNotificationsEnabled() &&
                 (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
@@ -227,6 +235,33 @@ class MainActivity : ComponentActivity() {
 
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             openAppNotificationSettings()
+        }
+    }
+
+    private fun openNotificationListenerSettings() {
+        val listenerComponent = ComponentName(this, StandbyNotificationListener::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(
+                            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            listenerComponent.flattenToString(),
+                        ),
+                )
+                return
+            } catch (error: ActivityNotFoundException) {
+                Log.w(TAG, "Notification listener detail settings are unavailable; opening the access list", error)
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Could not open notification listener detail settings; opening the access list", error)
+            }
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "No system screen is available to grant notification-listener access", error)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied opening notification-listener settings", error)
         }
     }
 

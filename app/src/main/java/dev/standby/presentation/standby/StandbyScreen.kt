@@ -57,6 +57,7 @@ fun StandbyScreen(
     calendarUiState: CalendarUiState,
     notificationsUiState: NotificationsUiState,
     musicCallbacks: MusicControlCallbacks = MusicControlCallbacks(),
+    onHideNotification: (String) -> Unit = {},
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
 
@@ -125,7 +126,10 @@ fun StandbyScreen(
                             isVisible = pagerState.currentPage == pageIndex,
                         )
 
-                        StandbyPage.Notifications -> NotificationsView(state = notificationsUiState)
+                        StandbyPage.Notifications -> NotificationsView(
+                            state = notificationsUiState,
+                            onHideNotification = onHideNotification,
+                        )
                     }
                 }
             }

@@ -85,6 +85,7 @@ private fun DreamContent(
     onScreenOff: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
     val conditionUpdates = remember(conditionMonitor) { conditionMonitor.observeUpdates() }
     val update by conditionUpdates.collectAsStateWithLifecycle(
         initialValue = StandbyConditionUpdate(StandbyCondition.Inactive, isInitial = true),
@@ -122,7 +123,8 @@ private fun DreamContent(
                             settings = activeSettings,
                             musicUiState = viewModel.musicUiState,
                             calendarUiState = viewModel.calendarUiState,
-                            notificationsUiState = viewModel.notificationsUiState,
+                            notificationsUiState = notificationsUiState,
+                            onHideNotification = viewModel::hideNotification,
                         )
                     }
                 } else {
@@ -130,7 +132,8 @@ private fun DreamContent(
                         settings = activeSettings,
                         musicUiState = viewModel.musicUiState,
                         calendarUiState = viewModel.calendarUiState,
-                        notificationsUiState = viewModel.notificationsUiState,
+                        notificationsUiState = notificationsUiState,
+                        onHideNotification = viewModel::hideNotification,
                     )
                 }
             } else {

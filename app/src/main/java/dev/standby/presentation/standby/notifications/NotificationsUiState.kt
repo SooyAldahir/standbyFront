@@ -8,4 +8,7 @@ data class NotificationUiItem(
     val appIcon: ImageBitmap?,
 )
 
-data class NotificationsUiState(val notifications: List<NotificationUiItem>)
+data class NotificationsUiState(
+    val notifications: List<NotificationUiItem>,
+    val hasNotificationAccess: Boolean = true,
+)
