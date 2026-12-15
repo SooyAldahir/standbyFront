@@ -38,4 +38,15 @@ class PlaybackProgressTest {
     fun missingPositionDoesNotProduceProgress() {
         assertNull(calculatePlaybackPositionMs(null, 0L, 1_000L, 1f, true, null))
     }
+
+    @Test
+    fun formatsPlaybackTimeAsMinutesSecondsOrHoursMinutesSeconds() {
+        assertEquals("0:00", formatPlaybackTime(-5_000L))
+        assertEquals("0:00", formatPlaybackTime(0L))
+        assertEquals("0:05", formatPlaybackTime(5_000L))
+        assertEquals("1:21", formatPlaybackTime(81_000L))
+        assertEquals("59:59", formatPlaybackTime(3_599_000L))
+        assertEquals("1:00:00", formatPlaybackTime(3_600_000L))
+        assertEquals("1:02:05", formatPlaybackTime(3_725_000L))
+    }
 }

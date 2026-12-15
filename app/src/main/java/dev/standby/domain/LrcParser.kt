@@ -1,11 +1,13 @@
 package dev.standby.domain
 
 import dev.standby.domain.model.LyricLine
+import dev.standby.domain.model.LyricWord
 import dev.standby.domain.model.Lyrics
 
 object LrcParser {
     private val leadingTagPattern = Regex("""^\[([^\]]*)\]""")
     private val timeTagPattern = Regex("""(\d+):(\d{2})(?:\.(\d{2}|\d{3}))?""")
+    private val wordTagPattern = Regex("""<([^>]+)>""")
     private val offsetPattern = Regex("""\[offset:([+-]?\d+)\]""", RegexOption.IGNORE_CASE)
 
     fun parse(input: String?): Lyrics.Synced? {
@@ -24,15 +26,57 @@ object LrcParser {
                     remainder = remainder.substring(tag.range.last + 1)
                 }
                 if (timestamps.isNotEmpty()) {
-                    val text = remainder.trimStart()
+                    val rawText = remainder.trimStart()
+                    val firstTimestamp = timestamps.first()
                     timestamps.forEach { timestamp ->
-                        add(LyricLine(applyOffset(timestamp, offsetMs), text))
+                        val lineTimeMs = applyOffset(timestamp, offsetMs)
+                        val shiftMs = safeSubtract(timestamp, firstTimestamp)
+                        val (text, words) = parseEnhancedWords(rawText, lineTimeMs, offsetMs, shiftMs)
+                        add(LyricLine(lineTimeMs, text, words))
                     }
                 }
             }
         }.sortedBy(LyricLine::timeMs)
 
         return if (lines.isEmpty()) null else Lyrics.Synced(lines)
+    }
+
+    private fun parseEnhancedWords(
+        rawText: String,
+        lineTimeMs: Long,
+        offsetMs: Long,
+        shiftMs: Long,
+    ): Pair<String, List<LyricWord>> {
+        val validTags = wordTagPattern.findAll(rawText)
+            .mapNotNull { match ->
+                val rawTimeMs = parseTimestamp(match.groupValues[1]) ?: return@mapNotNull null
+                val shiftedMs = safeAdd(rawTimeMs, shiftMs)
+                WordTagMatch(match.range, applyOffset(shiftedMs, offsetMs))
+            }
+            .toList()
+        if (validTags.isEmpty()) return rawText to emptyList()
+
+        val words = mutableListOf<LyricWord>()
+        var lastWordTimeMs = lineTimeMs
+
+        val leadingText = rawText.substring(0, validTags.first().range.first)
+        if (leadingText.isNotEmpty()) {
+            words.add(LyricWord(lineTimeMs, leadingText))
+        }
+
+        validTags.forEachIndexed { index, tag ->
+            val segmentStart = tag.range.last + 1
+            val segmentEnd = validTags.getOrNull(index + 1)?.range?.first ?: rawText.length
+            val segmentText = rawText.substring(segmentStart, segmentEnd)
+            val wordTimeMs = tag.timeMs.coerceAtLeast(lastWordTimeMs)
+            lastWordTimeMs = wordTimeMs
+            if (segmentText.isNotEmpty() || index == validTags.lastIndex) {
+                words.add(LyricWord(wordTimeMs, segmentText))
+            }
+        }
+
+        val plainText = words.joinToString(separator = "") { it.text }
+        return plainText to words
     }
 
     private fun parseTimestamp(tag: String): Long? {
@@ -53,11 +97,22 @@ object LrcParser {
         return minutes * 60_000L + remainderMs
     }
 
-    private fun applyOffset(timestampMs: Long, offsetMs: Long): Long = try {
-        java.lang.Math.addExact(timestampMs, offsetMs).coerceAtLeast(0L)
+    private fun applyOffset(timestampMs: Long, offsetMs: Long): Long =
+        safeAdd(timestampMs, offsetMs).coerceAtLeast(0L)
+
+    private fun safeAdd(a: Long, b: Long): Long = try {
+        Math.addExact(a, b)
     } catch (_: ArithmeticException) {
-        if (offsetMs >= 0L) Long.MAX_VALUE else 0L
+        if (b >= 0L) Long.MAX_VALUE else Long.MIN_VALUE
     }
+
+    private fun safeSubtract(a: Long, b: Long): Long = try {
+        Math.subtractExact(a, b)
+    } catch (_: ArithmeticException) {
+        if (a >= b) Long.MAX_VALUE else Long.MIN_VALUE
+    }
+
+    private data class WordTagMatch(val range: IntRange, val timeMs: Long)
 }
 
 /** Returns the last line at or before [positionMs], or null before the first line. */

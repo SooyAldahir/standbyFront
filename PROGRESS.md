@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** Sprint 4.2 implementado en `sprint/4.2-lyrics`; pendiente de compilación, tests/lint y validación por el Tech Lead.
-**Siguiente paso:** ejecutar `assembleDebug`, `testDebugUnitTest` y `lintDebug`; después validar letras y privacidad en el S25 Ultra. Esta sesión no ejecutó Gradle por la limitación del sandbox.
+**Fase actual:** Sprint 4.3 implementado en `sprint/4.3-music-polish`; compilación, tests y lint verificados; pendiente de validación en el S25 Ultra.
+**Siguiente paso:** validar la vista de Música pulida (cabecera compacta, onda, karaoke, persistencia de letras, colores neutros y fondo desenfocado) en el S25 Ultra.
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -138,6 +138,17 @@ Cambios respecto al plan del `README.md`, con su motivo:
 - [x] INTERNET declarado; consulta solo con opt-in, pista elegible y página Música visible o destino del gesto
 - [x] Vista sincronizada y texto plano desplazables, línea activa centrada/resaltada, estados alternativos y transición crossfade; preview de muestra
 - [ ] `assembleDebug`, tests unitarios y `lintDebug` (sandbox sin Gradle); prueba en S25 Ultra pendiente
+
+**Sprint 4.3 · Pulido de la vista de Música y letras** (D-017)
+- [x] Cabecera compacta con miniatura redondeada (60–68 dp) a la izquierda de título, artista y app reproductora; tiempos transcurrido/total (`m:ss` y `h:mm:ss` si ≥1 h) a ambos lados de la barra
+- [x] Barra de progreso tipo onda en `Canvas` con huella determinista por canción detrás de `WaveformAmplitudes` (sin `RECORD_AUDIO`), thumb circular y pulso animado solo reproduciendo y con la página visible
+- [x] Persistencia en memoria del modo letra en `StandbyViewModel` al cambiar de pista (muestra carga, sin letra, instrumental o error dentro del panel de letra sin perder la preferencia)
+- [x] Karaoke carácter a carácter en dominio puro (`KaraokeTiming.kt`) con pesos fonéticos, curva bell, tope de 0,45 s/carácter y soporte enhanced LRC (`<mm:ss.xx>`) en `LrcParser`; render progresivo eficiente con smoothstep y brillo breve (~75 ms) solo en la línea activa
+- [x] Acento configurable exclusivo del reloj (`Theme.kt`): Música usa blanco/grises neutros y mantiene rojo en estilo nocturno
+- [x] Fondo desenfocado compatible con API 29 (`BlurredArtworkCache` fuera del hilo principal y cacheado por pista, `Modifier.blur` adicional en API 31+, scrim negro 60 %, crossfade al cambiar de pista; negro AMOLED sin portada o en nocturno)
+- [x] Controles anterior / play-pausa / siguiente centrados horizontalmente con play-pausa principal más grande
+- Verificación (2026-12-15): `assembleDebug` ✅ sin avisos `w:` de Kotlin · `testDebugUnitTest` ✅ 93/93 (14 nuevos) · `lintDebug` ✅ 0 errores, 0 avisos nuevos (7 preexistentes de manifest/dependencias)
+- [ ] **Pendiente:** prueba visual y de fluidez en el S25 Ultra
 
 ### Fase 5 — Pruebas y optimización
 - [ ] 5.1 Matriz funcional del README (carga, orientación, permisos denegados, sin metadatos, etc.)

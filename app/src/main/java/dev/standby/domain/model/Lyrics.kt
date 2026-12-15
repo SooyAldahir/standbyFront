@@ -6,9 +6,15 @@ sealed interface Lyrics {
     data object Instrumental : Lyrics
 }
 
+data class LyricWord(
+    val timeMs: Long,
+    val text: String,
+)
+
 data class LyricLine(
     val timeMs: Long,
     val text: String,
+    val words: List<LyricWord> = emptyList(),
 )
 
 data class LyricsTrack(

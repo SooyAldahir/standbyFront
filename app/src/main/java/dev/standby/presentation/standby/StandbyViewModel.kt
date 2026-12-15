@@ -1,41 +1,45 @@
 package dev.standby.presentation.standby
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.compose.ui.graphics.asImageBitmap
 import dev.standby.StandbyApp
 import dev.standby.data.calendar.CalendarRepository
-import dev.standby.data.media.MediaRepository
-import dev.standby.data.media.MediaRepositoryState
 import dev.standby.data.lyrics.LyricsLookupState
 import dev.standby.data.lyrics.LyricsRepository
+import dev.standby.data.media.MediaRepository
+import dev.standby.data.media.MediaRepositoryState
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.settings.SettingsRepository
-import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.LyricsTrack
 import dev.standby.domain.model.MediaInfo
+import dev.standby.domain.model.UserSettings
 import dev.standby.platform.calendar.CalendarPermissionState
-import dev.standby.presentation.standby.calendar.CalendarUiState
-import dev.standby.presentation.standby.music.MusicAvailability
-import dev.standby.presentation.standby.music.MusicUiState
-import dev.standby.presentation.standby.music.MusicLyricsState
-import dev.standby.presentation.standby.notifications.NotificationsUiState
-import dev.standby.presentation.standby.notifications.NotificationUiItem
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
+import dev.standby.presentation.standby.calendar.CalendarUiState
+import dev.standby.presentation.standby.music.BlurredArtworkCache
+import dev.standby.presentation.standby.music.MusicAvailability
+import dev.standby.presentation.standby.music.MusicLyricsState
+import dev.standby.presentation.standby.music.MusicUiState
+import dev.standby.presentation.standby.notifications.NotificationUiItem
+import dev.standby.presentation.standby.notifications.NotificationsUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 class StandbyViewModel(
@@ -48,6 +52,8 @@ class StandbyViewModel(
     private val calendarRepository: CalendarRepository,
     private val calendarPermissionState: CalendarPermissionState,
 ) : ViewModel() {
+
+    private val blurredArtworkCache = BlurredArtworkCache()
 
     val settings: StateFlow<UserSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
@@ -69,6 +75,29 @@ class StandbyViewModel(
         )
 
     private val musicPageVisible = MutableStateFlow(false)
+    private val lyricsModePreferred = MutableStateFlow(false)
+
+    private val renderedMediaState = mediaState
+        .map { state ->
+            when (state) {
+                is MediaRepositoryState.Session -> {
+                    val blurred = state.artwork?.let { bitmap ->
+                        blurredArtworkCache.getOrCreate(state.mediaInfo, bitmap)
+                    }
+                    RenderedMediaSnapshot(
+                        uiState = toMusicUiState(state, blurred),
+                        mediaInfo = state.mediaInfo,
+                    )
+                }
+
+                MediaRepositoryState.NoPermission,
+                MediaRepositoryState.NoSession -> RenderedMediaSnapshot(
+                    uiState = toMusicUiState(state, null),
+                    mediaInfo = null,
+                )
+            }
+        }
+        .flowOn(Dispatchers.Default)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val lyricsUiState: StateFlow<LyricsUiSnapshot> = combine(
@@ -92,19 +121,22 @@ class StandbyViewModel(
 
     val musicUiState: StateFlow<MusicUiState> = combine(
         settings.filterNotNull(),
-        mediaState,
+        renderedMediaState,
         lyricsUiState,
-    ) { currentSettings, media, lyrics ->
-        val mediaInfo = (media as? MediaRepositoryState.Session)?.mediaInfo
-        val currentTrack = mediaInfo.toLyricsTrack()
-        val matchingLyricsState = if (currentTrack != null && currentTrack == lyrics.track) {
-            lyrics.state
-        } else {
-            MusicLyricsState.Idle
+        lyricsModePreferred,
+        musicPageVisible,
+    ) { currentSettings, media, lyrics, showLyricsPreferred, isMusicVisible ->
+        val currentTrack = media.mediaInfo.toLyricsTrack()
+        val matchingLyricsState = when {
+            !currentSettings.lyricsEnabled -> MusicLyricsState.Disabled
+            currentTrack != null && currentTrack == lyrics.track -> lyrics.state
+            currentTrack != null && isMusicVisible -> MusicLyricsState.Loading
+            else -> MusicLyricsState.Idle
         }
-        toMusicUiState(media).copy(
+        media.uiState.copy(
             lyricsEnabled = currentSettings.lyricsEnabled,
             lyricsState = matchingLyricsState,
+            showLyrics = currentSettings.lyricsEnabled && showLyricsPreferred,
         )
     }.stateIn(
         viewModelScope,
@@ -164,11 +196,19 @@ class StandbyViewModel(
     fun setMusicPageVisible(visible: Boolean) {
         musicPageVisible.value = visible
     }
+
+    fun toggleLyricsMode() {
+        lyricsModePreferred.value = !lyricsModePreferred.value
+    }
+
     fun playPause() = mediaRepository.playPause()
     fun skipToPrevious() = mediaRepository.skipToPrevious()
     fun skipToNext() = mediaRepository.skipToNext()
 
-    private fun toMusicUiState(state: MediaRepositoryState): MusicUiState = when (state) {
+    private fun toMusicUiState(
+        state: MediaRepositoryState,
+        blurredArtwork: ImageBitmap?,
+    ): MusicUiState = when (state) {
         MediaRepositoryState.NoPermission -> MusicUiState(
             mediaInfo = null,
             artwork = null,
@@ -182,6 +222,7 @@ class StandbyViewModel(
         is MediaRepositoryState.Session -> MusicUiState(
             mediaInfo = state.mediaInfo,
             artwork = state.artwork?.asImageBitmap(),
+            blurredArtwork = blurredArtwork,
             availability = if (state.hasMetadata) MusicAvailability.Available else MusicAvailability.NoMetadata,
             progressAnchor = state.progressAnchor,
             canPlayPause = state.canPlayPause,
@@ -206,6 +247,8 @@ class StandbyViewModel(
         val artist = info.artist?.takeIf(String::isNotBlank) ?: return null
         return LyricsTrack(title, artist, info.album, info.durationMs)
     }
+
+    private data class RenderedMediaSnapshot(val uiState: MusicUiState, val mediaInfo: MediaInfo?)
 
     private data class LyricsRequest(
         val enabled: Boolean,

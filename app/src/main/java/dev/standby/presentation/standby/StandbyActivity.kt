@@ -114,6 +114,7 @@ class StandbyActivity : ComponentActivity() {
                             onPrevious = viewModel::skipToPrevious,
                             onPlayPause = viewModel::playPause,
                             onNext = viewModel::skipToNext,
+                            onToggleLyrics = viewModel::toggleLyricsMode,
                         ),
                         onMusicPageVisibilityChanged = viewModel::setMusicPageVisible,
                         onRequestCalendarPermission = ::requestCalendarPermission,

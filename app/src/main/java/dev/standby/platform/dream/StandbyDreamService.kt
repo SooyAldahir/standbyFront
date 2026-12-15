@@ -157,6 +157,7 @@ private fun DreamContent(
                                 onPrevious = viewModel::skipToPrevious,
                                 onPlayPause = viewModel::playPause,
                                 onNext = viewModel::skipToNext,
+                                onToggleLyrics = viewModel::toggleLyricsMode,
                             ),
                             onMusicPageVisibilityChanged = viewModel::setMusicPageVisible,
                             onRequestCalendarPermission = onRequestCalendarPermission,

@@ -1,6 +1,7 @@
 package dev.standby.domain
 
 import dev.standby.domain.model.LyricLine
+import dev.standby.domain.model.LyricWord
 import dev.standby.domain.model.Lyrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -65,6 +66,56 @@ class LrcParserTest {
     @Test
     fun rejectsTimestampOverflow() {
         assertNull(LrcParser.parse("[999999999999999999999:00]invalid"))
+    }
+
+    @Test
+    fun parsesEnhancedWordTimestampsAndPreservesPlainText() {
+        val result = LrcParser.parse("[00:10.00]<00:10.00>Hola <00:10.50>mundo <00:11.250>azul")
+
+        val line = result?.lines?.single()
+        assertEquals(
+            LyricLine(
+                timeMs = 10_000L,
+                text = "Hola mundo azul",
+                words = listOf(
+                    LyricWord(10_000L, "Hola "),
+                    LyricWord(10_500L, "mundo "),
+                    LyricWord(11_250L, "azul"),
+                ),
+            ),
+            line,
+        )
+    }
+
+    @Test
+    fun parsesEnhancedLrcWithLeadingTextTrailingAnchorAndOffset() {
+        val result = LrcParser.parse(
+            "[offset:+200]\n[00:05.00]Oh <00:05.40>yeah<00:06.10>",
+        )
+
+        val line = result?.lines?.single()
+        assertEquals(
+            LyricLine(
+                timeMs = 5_200L,
+                text = "Oh yeah",
+                words = listOf(
+                    LyricWord(5_200L, "Oh "),
+                    LyricWord(5_600L, "yeah"),
+                    LyricWord(6_300L, ""),
+                ),
+            ),
+            line,
+        )
+    }
+
+    @Test
+    fun ignoresInvalidInlineAngleBracketTags() {
+        val result = LrcParser.parse("[00:01.00]<chorus> <00:99.00>text")
+
+        assertEquals(
+            listOf(LyricLine(1_000L, "<chorus> <00:99.00>text", emptyList())),
+            result?.lines,
+        )
     }
 }
 

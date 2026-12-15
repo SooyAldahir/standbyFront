@@ -61,3 +61,18 @@ fun calculatePlaybackPositionMs(
     val nonNegative = estimated.coerceAtLeast(0L)
     return durationMs?.takeIf { it > 0L }?.let(nonNegative::coerceAtMost) ?: nonNegative
 }
+
+/** Formats milliseconds as `m:ss`, or `h:mm:ss` when 1 hour or longer. */
+fun formatPlaybackTime(durationMs: Long): String {
+    val totalSeconds = durationMs.coerceAtLeast(0L) / 1_000L
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    val paddedSeconds = seconds.toString().padStart(2, '0')
+    return if (hours > 0L) {
+        val paddedMinutes = minutes.toString().padStart(2, '0')
+        "$hours:$paddedMinutes:$paddedSeconds"
+    } else {
+        "$minutes:$paddedSeconds"
+    }
+}

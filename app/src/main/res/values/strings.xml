@@ -89,6 +89,7 @@
     <string name="music_lyrics_error">No se pudieron cargar las letras</string>
     <string name="music_show_lyrics">Ver letras</string>
     <string name="music_show_artwork">Ver portada</string>
+    <string name="music_progress_description">Progreso de reproducción: %1$s de %2$s</string>
 
     <string name="calendar_empty_title">Sin eventos próximos</string>
     <string name="calendar_permission_title">Acceso al calendario</string>
