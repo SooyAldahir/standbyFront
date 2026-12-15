@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +46,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,6 +109,7 @@ import dev.standby.presentation.theme.TextPrimary
 import dev.standby.presentation.theme.TextSecondary
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.abs
 
 @Composable
 fun MusicView(
@@ -163,7 +165,7 @@ fun MusicView(
     val targetMode = when {
         !isAvailable -> MusicContentMode.Empty(state.availability, mediaInfo?.appName)
         state.lyricsEnabled && state.showLyrics -> MusicContentMode.Lyrics
-        else -> MusicContentMode.Compact
+        else -> MusicContentMode.Artwork
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -187,7 +189,7 @@ fun MusicView(
                     modifier = Modifier.fillMaxSize(),
                 )
 
-                MusicContentMode.Compact,
+                MusicContentMode.Artwork,
                 MusicContentMode.Lyrics -> {
                     val displayState = renderedState
                     if (displayState?.mediaInfo == null) {
@@ -287,14 +289,21 @@ private fun MusicPlayerContent(
                 positionMs = positionMs,
                 isVisible = isVisible,
                 showingLyrics = true,
-                thumbnailSize = 60.dp,
                 waveformAmplitudes = waveformAmplitudes,
                 palette = palette,
                 callbacks = callbacks,
                 modifier = Modifier
                     .weight(0.95f)
                     .fillMaxHeight(),
-            )
+            ) {
+                CompactTrackHeader(
+                    artwork = state.artwork,
+                    mediaInfo = mediaInfo,
+                    thumbnailSize = 60.dp,
+                    palette = palette,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Spacer(Modifier.width(28.dp))
             LyricsPane(
                 state = state,
@@ -307,26 +316,40 @@ private fun MusicPlayerContent(
             )
         }
     } else {
-        Box(
+        Row(
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 44.dp, vertical = 26.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = 48.dp, vertical = 30.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Artwork(
+                artwork = state.artwork,
+                mediaInfo = mediaInfo,
+                palette = palette,
+                modifier = Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight(),
+            )
+            Spacer(Modifier.width(44.dp))
             PlayerControlColumn(
                 state = state,
                 mediaInfo = mediaInfo,
                 positionMs = positionMs,
                 isVisible = isVisible,
                 showingLyrics = false,
-                thumbnailSize = 68.dp,
                 waveformAmplitudes = waveformAmplitudes,
                 palette = palette,
                 callbacks = callbacks,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp),
-            )
+                    .weight(1.25f)
+                    .fillMaxHeight(),
+            ) {
+                TrackMetadataHeader(
+                    mediaInfo = mediaInfo,
+                    palette = palette,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -338,11 +361,11 @@ private fun PlayerControlColumn(
     positionMs: Long?,
     isVisible: Boolean,
     showingLyrics: Boolean,
-    thumbnailSize: Dp,
     waveformAmplitudes: WaveformAmplitudes,
     palette: MusicPalette,
     callbacks: MusicControlCallbacks,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit,
 ) {
     val displayableLyrics = (state.lyricsState as? MusicLyricsState.Available)?.lyrics
         ?.takeIf { it.isDisplayable() }
@@ -351,13 +374,7 @@ private fun PlayerControlColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
     ) {
-        CompactTrackHeader(
-            artwork = state.artwork,
-            mediaInfo = mediaInfo,
-            thumbnailSize = thumbnailSize,
-            palette = palette,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        header()
 
         PlaybackWaveformRow(
             mediaInfo = mediaInfo,
@@ -405,6 +422,95 @@ private fun PlayerControlColumn(
 
                     else -> LyricsStatusMessage(state = state.lyricsState, palette = palette)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackMetadataHeader(
+    mediaInfo: MediaInfo,
+    palette: MusicPalette,
+    modifier: Modifier = Modifier,
+) {
+    val primaryTitle = mediaInfo.title?.takeIf(String::isNotBlank)
+        ?: mediaInfo.album?.takeIf(String::isNotBlank)
+        ?: mediaInfo.appName.orEmpty()
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = primaryTitle,
+            color = palette.primary,
+            style = MaterialTheme.typography.headlineLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        mediaInfo.artist?.takeIf(String::isNotBlank)?.let { artist ->
+            Text(
+                text = artist,
+                color = palette.secondary,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        mediaInfo.appName?.takeIf(String::isNotBlank)?.let { appName ->
+            Text(
+                text = appName,
+                modifier = Modifier.padding(top = 3.dp),
+                color = palette.tertiary,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Artwork(
+    artwork: ImageBitmap?,
+    mediaInfo: MediaInfo,
+    palette: MusicPalette,
+    modifier: Modifier = Modifier,
+) {
+    val placeholderDescription = stringResource(R.string.music_artwork_placeholder)
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        val artworkSize = minOf(maxHeight * 0.86f, maxWidth * 0.94f)
+        val shape = RoundedCornerShape(26.dp)
+        if (artwork != null) {
+            Image(
+                bitmap = artwork,
+                contentDescription = stringResource(
+                    R.string.music_artwork_description,
+                    mediaInfo.title ?: mediaInfo.album ?: mediaInfo.appName.orEmpty(),
+                ),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(artworkSize)
+                    .clip(shape),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(artworkSize)
+                    .clip(shape)
+                    .background(palette.placeholderSurface)
+                    .semantics { contentDescription = placeholderDescription },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_music_note),
+                    contentDescription = null,
+                    tint = palette.secondary.copy(alpha = 0.7f),
+                    modifier = Modifier.size(48.dp),
+                )
             }
         }
     }
@@ -863,42 +969,82 @@ private fun SyncedLyricsPanel(
     }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(lyrics, activeIndex, isVisible) {
-        if (isVisible && activeIndex != null) {
-            withFrameNanos { }
-            val viewportHeight = listState.layoutInfo.viewportSize.height
-            if (viewportHeight > 0) {
-                listState.animateScrollToItem(activeIndex ?: 0, scrollOffset = -(viewportHeight / 2))
+    val viewportHeight by remember(listState) {
+        derivedStateOf { listState.layoutInfo.viewportSize.height }
+    }
+
+    LaunchedEffect(lyrics, activeIndex, isVisible, viewportHeight) {
+        val targetIndex = activeIndex ?: return@LaunchedEffect
+        if (!isVisible || viewportHeight <= 0 || targetIndex !in lyrics.lines.indices) return@LaunchedEffect
+
+        // Wait a frame so the newly active line is composed and measured with its active style.
+        withFrameNanos { }
+
+        suspend fun centerOnItem(index: Int) {
+            val layoutInfo = listState.layoutInfo
+            if (layoutInfo.viewportSize.height <= 0) return
+            val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+            val itemSize = visibleItem?.size
+                ?: layoutInfo.visibleItemsInfo.takeIf { it.isNotEmpty() }
+                    ?.let { items -> items.sumOf { it.size } / items.size }
+                ?: 0
+            val targetScrollOffset = centeredLyricScrollOffset(
+                viewportStartOffset = layoutInfo.viewportStartOffset,
+                viewportEndOffset = layoutInfo.viewportEndOffset,
+                itemSize = itemSize,
+            )
+            if (visibleItem != null && abs(visibleItem.offset + targetScrollOffset) <= 1) return
+            listState.animateScrollToItem(index = index, scrollOffset = targetScrollOffset)
+        }
+
+        centerOnItem(targetIndex)
+        withFrameNanos { }
+        centerOnItem(targetIndex)
+
+        var lastMeasuredSize = listState.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index == targetIndex }
+            ?.size
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.index == targetIndex }
+                ?.size
+        }.collect { measuredSize ->
+            if (measuredSize != null && measuredSize != lastMeasuredSize) {
+                lastMeasuredSize = measuredSize
+                centerOnItem(targetIndex)
             }
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier,
-        contentPadding = PaddingValues(vertical = 86.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        itemsIndexed(lyrics.lines, key = { index, _ -> index }) { index, line ->
-            val currentActive = activeIndex
-            when {
-                index == currentActive -> ActiveKaraokeLyricLine(
-                    line = line,
-                    timings = lineTimings[index],
-                    positionProvider = effectivePositionProvider,
-                    palette = palette,
-                )
+    BoxWithConstraints(modifier = modifier) {
+        val verticalPadding = if (constraints.hasBoundedHeight) maxHeight / 2 else 86.dp
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            itemsIndexed(lyrics.lines, key = { index, _ -> index }) { index, line ->
+                val currentActive = activeIndex
+                when {
+                    index == currentActive -> ActiveKaraokeLyricLine(
+                        line = line,
+                        timings = lineTimings[index],
+                        positionProvider = effectivePositionProvider,
+                        palette = palette,
+                    )
 
-                currentActive != null && index < currentActive -> StaticLyricLine(
-                    text = line.text,
-                    color = palette.sungLyric,
-                )
+                    currentActive != null && index < currentActive -> StaticLyricLine(
+                        text = line.text,
+                        color = palette.sungLyric,
+                    )
 
-                else -> StaticLyricLine(
-                    text = line.text,
-                    color = palette.pendingLyric,
-                )
+                    else -> StaticLyricLine(
+                        text = line.text,
+                        color = palette.pendingLyric,
+                    )
+                }
             }
         }
     }
@@ -1136,9 +1282,18 @@ private fun musicPalette(isNightMode: Boolean): MusicPalette = if (isNightMode) 
     )
 }
 
+internal fun centeredLyricScrollOffset(
+    viewportStartOffset: Int,
+    viewportEndOffset: Int,
+    itemSize: Int,
+): Int {
+    val viewportCenterOffset = (viewportStartOffset + viewportEndOffset) / 2
+    return -(viewportCenterOffset - itemSize / 2)
+}
+
 private sealed interface MusicContentMode {
     data class Empty(val availability: MusicAvailability, val appName: String?) : MusicContentMode
-    data object Compact : MusicContentMode
+    data object Artwork : MusicContentMode
     data object Lyrics : MusicContentMode
 }
 
@@ -1148,9 +1303,9 @@ private const val MAX_WAVE_BARS = 56
 private const val WAVE_ANGULAR_SPEED_RAD_PER_SEC = 2.6f
 private const val TWO_PI = (2.0 * PI).toFloat()
 
-@Preview(name = "Música compacta · acento ámbar ignorado", widthDp = 891, heightDp = 411)
+@Preview(name = "Modo portada · acento ámbar ignorado", widthDp = 891, heightDp = 411)
 @Composable
-private fun CompactMusicPreview() {
+private fun ArtworkMusicPreview() {
     val state = MusicUiState(
         mediaInfo = MediaInfo(
             title = "Niebla de cobre",

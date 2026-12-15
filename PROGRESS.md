@@ -147,7 +147,8 @@ Cambios respecto al plan del `README.md`, con su motivo:
 - [x] Acento configurable exclusivo del reloj (`Theme.kt`): Música usa blanco/grises neutros y mantiene rojo en estilo nocturno
 - [x] Fondo desenfocado compatible con API 29 (`BlurredArtworkCache` fuera del hilo principal y cacheado por pista, `Modifier.blur` adicional en API 31+, scrim negro 60 %, crossfade al cambiar de pista; negro AMOLED sin portada o en nocturno)
 - [x] Controles anterior / play-pausa / siguiente centrados horizontalmente con play-pausa principal más grande
-- Verificación (2026-12-15): `assembleDebug` ✅ sin avisos `w:` de Kotlin · `testDebugUnitTest` ✅ 93/93 (14 nuevos) · `lintDebug` ✅ 0 errores, 0 avisos nuevos (7 preexistentes de manifest/dependencias)
+- [x] Ronda 2: centrado vertical exacto de la línea activa en `SyncedLyricsPanel` (offset calculado con el tamaño real medido del ítem, `contentPadding` de medio viewport para centrar también primera y última línea, re-centrado al cambiar la altura del ítem o del panel) y restauración del modo portada con carátula grande a la izquierda (`Artwork` + metadatos, onda y controles a la derecha), manteniendo la miniatura compacta solo en el modo letra con crossfade suave
+- Verificación Ronda 2 (2026-12-15): `assembleDebug` ✅ sin avisos `w:` de Kotlin · `testDebugUnitTest` ✅ 97/97 (4 nuevos de centrado de letras) · `lintDebug` ✅ 0 errores, 0 avisos nuevos (7 preexistentes de manifest/dependencias)
 - [ ] **Pendiente:** prueba visual y de fluidez en el S25 Ultra
 
 ### Fase 5 — Pruebas y optimización
