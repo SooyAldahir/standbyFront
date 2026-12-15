@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** implementación de Sprint 3.2, 3.3 y 4.1 completada en `sprint/3.2-4.1`; pendiente de compilación, tests/lint y pruebas en dispositivo por el Tech Lead.
-**Siguiente paso:** ejecutar `assembleDebug`, `testDebugUnitTest` y `lintDebug`; después validar música, calendario y ajustes en el S25 Ultra. Esta sesión no ejecutó Gradle por la limitación del sandbox.
+**Fase actual:** Sprint 4.2 implementado en `sprint/4.2-lyrics`; pendiente de compilación, tests/lint y validación por el Tech Lead.
+**Siguiente paso:** ejecutar `assembleDebug`, `testDebugUnitTest` y `lintDebug`; después validar letras y privacidad en el S25 Ultra. Esta sesión no ejecutó Gradle por la limitación del sandbox.
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -20,7 +20,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en curso
 - [x] Riesgos → §8
 - [x] `AGENTS.md`, `CLAUDE.md`, `DECISIONS.md`
 - [x] Aprobación del usuario: D-001 (Dream) y D-007 (`dev.standby`). Dispositivo: Galaxy S25 Ultra (SM-S938B)
-- [ ] D-005 (letras) queda abierta hasta el Sprint 4.2
+- [x] D-005 aprobada por el usuario (2026-12-15); LRCLIB opt-in desactivado por defecto, ver decisión registrada
 
 ---
 
@@ -131,9 +131,13 @@ Cambios respecto al plan del `README.md`, con su motivo:
 - [ ] Compilación, tests/lint y verificación en S25 Ultra
 
 **Sprint 4.2**
-- [ ] Decisión sobre letras (LRCLIB opt-in / `.lrc` local / ninguna) → `DECISIONS.md`
-- [ ] Si se aprueba: `LrcParser` + tests, vista de letras sincronizada
-- [ ] Estados alternativos y pulido de transiciones
+- [x] D-005 aprobada: LRCLIB opt-in desactivado por defecto, sin scraping ni dependencias nuevas
+- [x] Modelo puro de letras, parser LRC (marcas múltiples, offset, metadatos, líneas vacías) e índice activo con tests unitarios
+- [x] `LyricsProvider`, `NoLyricsProvider`, LRCLIB con `/get` y respaldo `/search`, timeout/cancelación y caché LRU de 20 pistas solo en memoria
+- [x] Ajuste persistente `lyricsEnabled` (false por defecto), fila de privacidad en Ajustes e inclusión en reset
+- [x] INTERNET declarado; consulta solo con opt-in, pista elegible y página Música visible o destino del gesto
+- [x] Vista sincronizada y texto plano desplazables, línea activa centrada/resaltada, estados alternativos y transición crossfade; preview de muestra
+- [ ] `assembleDebug`, tests unitarios y `lintDebug` (sandbox sin Gradle); prueba en S25 Ultra pendiente
 
 ### Fase 5 — Pruebas y optimización
 - [ ] 5.1 Matriz funcional del README (carga, orientación, permisos denegados, sin metadatos, etc.)

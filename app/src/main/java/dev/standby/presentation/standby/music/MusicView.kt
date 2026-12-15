@@ -1,11 +1,17 @@
 package dev.standby.presentation.standby.music
 
+import android.os.SystemClock
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,16 +21,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,19 +54,27 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.standby.R
+import dev.standby.domain.activeLyricLineIndex
+import dev.standby.domain.calculatePlaybackPositionMs
+import dev.standby.domain.model.LyricLine
+import dev.standby.domain.model.Lyrics
 import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.PlaybackStatus
-import dev.standby.domain.calculatePlaybackPositionMs
+import dev.standby.domain.model.UserSettings
 import dev.standby.presentation.theme.Surface1
+import dev.standby.presentation.theme.StandbyTheme
 import dev.standby.presentation.theme.TextSecondary
 import kotlinx.coroutines.delay
-import android.os.SystemClock
 
 @Composable
 fun MusicView(
@@ -57,21 +82,32 @@ fun MusicView(
     callbacks: MusicControlCallbacks,
     isVisible: Boolean,
     modifier: Modifier = Modifier,
+    onVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val mediaInfo = state.mediaInfo
-    if (mediaInfo == null || state.availability != MusicAvailability.Available) {
-        EmptyMusicView(state.availability, mediaInfo?.appName, callbacks, modifier)
-        return
+    DisposableEffect(isVisible, onVisibilityChanged, lifecycleOwner) {
+        fun reportVisibility() {
+            onVisibilityChanged(
+                isVisible && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+            )
+        }
+        val observer = LifecycleEventObserver { _, _ -> reportVisibility() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        reportVisibility()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            onVisibilityChanged(false)
+        }
     }
 
+    val mediaInfo = state.mediaInfo
     val elapsedRealtime by produceState(
         initialValue = SystemClock.elapsedRealtime(),
         key1 = isVisible,
-        key2 = mediaInfo.playback,
+        key2 = mediaInfo?.playback,
         key3 = lifecycleOwner,
     ) {
-        if (!isVisible || mediaInfo.playback != PlaybackStatus.Playing) return@produceState
+        if (!isVisible || mediaInfo?.playback != PlaybackStatus.Playing) return@produceState
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             value = SystemClock.elapsedRealtime()
             while (true) {
@@ -81,19 +117,104 @@ fun MusicView(
         }
     }
 
+    var showingLyrics by remember(mediaInfo?.title, mediaInfo?.artist, mediaInfo?.durationMs) {
+        mutableStateOf(false)
+    }
+    var lastAvailableState by remember { mutableStateOf<MusicUiState?>(null) }
+    val isAvailable = mediaInfo != null && state.availability == MusicAvailability.Available
+    SideEffect {
+        if (isAvailable) lastAvailableState = state
+    }
+    val renderedState = if (isAvailable) state else lastAvailableState
+    val currentLyrics = (state.lyricsState as? MusicLyricsState.Available)?.lyrics
+    val hasDisplayableLyrics = state.lyricsEnabled && currentLyrics.isDisplayable()
+    val targetMode = when {
+        !isAvailable -> MusicContentMode.Empty(state.availability, mediaInfo?.appName)
+        showingLyrics && hasDisplayableLyrics -> MusicContentMode.Lyrics
+        else -> MusicContentMode.Artwork
+    }
+
+    Crossfade(
+        targetState = targetMode,
+        modifier = modifier.fillMaxSize(),
+        animationSpec = tween(durationMillis = 260),
+        label = "musicContent",
+    ) { mode ->
+        when (mode) {
+            is MusicContentMode.Empty -> EmptyMusicView(
+                availability = mode.availability,
+                appName = mode.appName,
+                callbacks = callbacks,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            MusicContentMode.Artwork,
+            MusicContentMode.Lyrics -> {
+                val displayState = renderedState
+                if (displayState?.mediaInfo == null) {
+                    EmptyMusicView(
+                        availability = state.availability,
+                        appName = state.mediaInfo?.appName,
+                        callbacks = callbacks,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    val displayLyrics = (displayState.lyricsState as? MusicLyricsState.Available)?.lyrics
+                    val showLyricsPane = mode == MusicContentMode.Lyrics && displayLyrics.isDisplayable()
+                    MusicPlayerContent(
+                        state = displayState,
+                        callbacks = callbacks,
+                        nowElapsedRealtimeMs = elapsedRealtime,
+                        isVisible = isVisible,
+                        showingLyrics = showLyricsPane,
+                        onToggleLyrics = { showingLyrics = !showingLyrics },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicPlayerContent(
+    state: MusicUiState,
+    callbacks: MusicControlCallbacks,
+    nowElapsedRealtimeMs: Long,
+    isVisible: Boolean,
+    showingLyrics: Boolean,
+    onToggleLyrics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val mediaInfo = state.mediaInfo ?: return
+    val lyrics = (state.lyricsState as? MusicLyricsState.Available)?.lyrics
+        ?.takeIf { it.isDisplayable() }
+    val positionMs = currentPlaybackPositionMs(state, nowElapsedRealtimeMs, isVisible)
+
     Row(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 48.dp, vertical = 30.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(
-            artwork = state.artwork,
-            mediaInfo = mediaInfo,
-            modifier = Modifier
-                .weight(0.9f)
-                .fillMaxHeight(),
-        )
+        if (showingLyrics && lyrics != null) {
+            LyricsPanel(
+                lyrics = lyrics,
+                positionMs = positionMs ?: 0L,
+                isVisible = isVisible,
+                modifier = Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight(),
+            )
+        } else {
+            Artwork(
+                artwork = state.artwork,
+                mediaInfo = mediaInfo,
+                modifier = Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight(),
+            )
+        }
         Spacer(Modifier.width(44.dp))
         Column(
             modifier = Modifier
@@ -131,14 +252,131 @@ fun MusicView(
                 )
             }
 
+            if (state.lyricsEnabled && lyrics == null) {
+                LyricsStatusMessage(state.lyricsState)
+            }
+            if (state.lyricsEnabled && lyrics != null) {
+                TextButton(
+                    onClick = onToggleLyrics,
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    Text(stringResource(if (showingLyrics) R.string.music_show_artwork else R.string.music_show_lyrics))
+                }
+            }
+
             PlaybackProgress(
                 mediaInfo = mediaInfo,
-                state = state,
-                nowElapsedRealtimeMs = elapsedRealtime,
-                isVisible = isVisible,
+                positionMs = positionMs,
             )
             PlaybackControls(state = state, mediaInfo = mediaInfo, callbacks = callbacks)
         }
+    }
+}
+
+@Composable
+private fun LyricsStatusMessage(state: MusicLyricsState) {
+    val message = when (state) {
+        MusicLyricsState.Loading -> R.string.music_lyrics_searching
+        MusicLyricsState.NoLyrics -> R.string.music_lyrics_not_found
+        MusicLyricsState.Instrumental -> R.string.music_lyrics_instrumental
+        MusicLyricsState.Error -> R.string.music_lyrics_error
+        MusicLyricsState.Disabled,
+        MusicLyricsState.Idle,
+        is MusicLyricsState.Available -> return
+    }
+    Crossfade(targetState = message, animationSpec = tween(180), label = "lyricsStatus") { stringId ->
+        Text(
+            text = stringResource(stringId),
+            modifier = Modifier.padding(top = 5.dp),
+            color = TextSecondary.copy(alpha = 0.78f),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun LyricsPanel(
+    lyrics: Lyrics,
+    positionMs: Long,
+    isVisible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    when (lyrics) {
+        is Lyrics.Synced -> SyncedLyricsPanel(lyrics, positionMs, isVisible, modifier)
+        is Lyrics.Plain -> PlainLyricsPanel(lyrics, modifier)
+        Lyrics.Instrumental -> Unit
+    }
+}
+
+@Composable
+private fun SyncedLyricsPanel(
+    lyrics: Lyrics.Synced,
+    positionMs: Long,
+    isVisible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    val activeIndex = activeLyricLineIndex(lyrics.lines, positionMs)
+    androidx.compose.runtime.LaunchedEffect(lyrics, activeIndex, isVisible) {
+        if (isVisible && activeIndex != null) {
+            withFrameNanos { }
+            val viewportHeight = listState.layoutInfo.viewportSize.height
+            if (viewportHeight > 0) {
+                listState.animateScrollToItem(activeIndex, scrollOffset = -(viewportHeight / 2))
+            }
+        }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = 86.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        itemsIndexed(lyrics.lines, key = { index, _ -> index }) { index, line ->
+            SyncedLyricLine(line, isActive = index == activeIndex)
+        }
+    }
+}
+
+@Composable
+private fun SyncedLyricLine(line: LyricLine, isActive: Boolean) {
+    val color by animateColorAsState(
+        targetValue = if (isActive) MaterialTheme.colorScheme.primary else TextSecondary.copy(alpha = 0.63f),
+        animationSpec = tween(durationMillis = 240),
+        label = "lyricLineColor",
+    )
+    Text(
+        text = line.text.ifEmpty { " " },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Transparent)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        color = color,
+        style = if (isActive) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun PlainLyricsPanel(lyrics: Lyrics.Plain, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = lyrics.text,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -186,25 +424,14 @@ private fun Artwork(artwork: ImageBitmap?, mediaInfo: MediaInfo, modifier: Modif
 @Composable
 private fun PlaybackProgress(
     mediaInfo: MediaInfo,
-    state: MusicUiState,
-    nowElapsedRealtimeMs: Long,
-    isVisible: Boolean,
+    positionMs: Long?,
 ) {
-    val anchor = state.progressAnchor
-    val position = calculatePlaybackPositionMs(
-        positionMs = mediaInfo.positionMs,
-        lastPositionUpdateTimeMs = anchor?.lastPositionUpdateTimeMs,
-        nowElapsedRealtimeMs = nowElapsedRealtimeMs,
-        speed = anchor?.speed,
-        isPlaying = isVisible && mediaInfo.playback == PlaybackStatus.Playing,
-        durationMs = mediaInfo.durationMs,
-    )
     val duration = mediaInfo.durationMs
-    if (position == null || duration == null || duration <= 0L) return
+    if (positionMs == null || duration == null || duration <= 0L) return
 
-    val progress = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val progress = (positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     val progressColor = MaterialTheme.colorScheme.primary
-    androidx.compose.foundation.Canvas(
+    Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 22.dp)
@@ -326,5 +553,70 @@ private fun EmptyMusicView(
                 Text(stringResource(R.string.action_allow_notifications))
             }
         }
+    }
+}
+
+private fun Lyrics?.isDisplayable(): Boolean = this is Lyrics.Synced || this is Lyrics.Plain
+
+private fun currentPlaybackPositionMs(
+    state: MusicUiState,
+    nowElapsedRealtimeMs: Long,
+    isVisible: Boolean,
+): Long? {
+    val mediaInfo = state.mediaInfo ?: return null
+    val anchor = state.progressAnchor
+    return calculatePlaybackPositionMs(
+        positionMs = mediaInfo.positionMs,
+        lastPositionUpdateTimeMs = anchor?.lastPositionUpdateTimeMs,
+        nowElapsedRealtimeMs = nowElapsedRealtimeMs,
+        speed = anchor?.speed,
+        isPlaying = isVisible && mediaInfo.playback == PlaybackStatus.Playing,
+        durationMs = mediaInfo.durationMs,
+    )
+}
+
+private sealed interface MusicContentMode {
+    data class Empty(val availability: MusicAvailability, val appName: String?) : MusicContentMode
+    data object Artwork : MusicContentMode
+    data object Lyrics : MusicContentMode
+}
+
+@Preview(name = "Letras sincronizadas · nocturno", widthDp = 891, heightDp = 411)
+@Composable
+private fun SyncedMusicLyricsPreview() {
+    val lyrics = Lyrics.Synced(
+        listOf(
+            LyricLine(0L, "La primera línea de la canción"),
+            LyricLine(6_000L, "Sigue la melodía"),
+            LyricLine(12_000L, "Y llega el estribillo"),
+            LyricLine(18_000L, "La música continúa"),
+        ),
+    )
+    val state = MusicUiState(
+        mediaInfo = MediaInfo(
+            title = "Canción de muestra",
+            artist = "Artista de muestra",
+            album = "Álbum de muestra",
+            appName = "Reproductor",
+            packageName = "dev.sample.player",
+            playback = PlaybackStatus.Playing,
+            positionMs = 12_000L,
+            durationMs = 180_000L,
+        ),
+        artwork = null,
+        availability = MusicAvailability.Available,
+        lyricsEnabled = true,
+        lyricsState = MusicLyricsState.Available(lyrics),
+    )
+    StandbyTheme(UserSettings(clockStyle = dev.standby.domain.model.ClockStyle.Night)) {
+        MusicPlayerContent(
+            state = state,
+            callbacks = MusicControlCallbacks(),
+            nowElapsedRealtimeMs = 12_000L,
+            isVisible = false,
+            showingLyrics = true,
+            onToggleLyrics = {},
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }

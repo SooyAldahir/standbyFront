@@ -115,6 +115,7 @@ class StandbyActivity : ComponentActivity() {
                             onPlayPause = viewModel::playPause,
                             onNext = viewModel::skipToNext,
                         ),
+                        onMusicPageVisibilityChanged = viewModel::setMusicPageVisible,
                         onRequestCalendarPermission = ::requestCalendarPermission,
                         onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
                         onHideNotification = viewModel::hideNotification,

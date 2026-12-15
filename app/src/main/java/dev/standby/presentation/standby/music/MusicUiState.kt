@@ -2,6 +2,7 @@ package dev.standby.presentation.standby.music
 
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.standby.domain.model.MediaInfo
+import dev.standby.domain.model.Lyrics
 import dev.standby.domain.PlaybackProgressAnchor
 
 enum class MusicAvailability { NoPermission, NoSession, NoMetadata, Available }
@@ -14,7 +15,19 @@ data class MusicUiState(
     val canPlayPause: Boolean = false,
     val canSkipPrevious: Boolean = false,
     val canSkipNext: Boolean = false,
+    val lyricsEnabled: Boolean = false,
+    val lyricsState: MusicLyricsState = MusicLyricsState.Disabled,
 )
+
+sealed interface MusicLyricsState {
+    data object Disabled : MusicLyricsState
+    data object Idle : MusicLyricsState
+    data object Loading : MusicLyricsState
+    data object NoLyrics : MusicLyricsState
+    data object Instrumental : MusicLyricsState
+    data object Error : MusicLyricsState
+    data class Available(val lyrics: Lyrics) : MusicLyricsState
+}
 
 data class MusicControlCallbacks(
     val onPrevious: () -> Unit = {},

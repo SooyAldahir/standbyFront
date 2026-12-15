@@ -59,7 +59,7 @@ Puntos clave:
 - **Lógica de activación pura.** `StandbyConditionEvaluator` (en `domain`) recibe `Flow<Boolean>` de carga y `Flow<Orientation>` y emite `shouldBeActive` con *debounce* (p. ej. 1,5 s) e histéresis. Así se puede testear con JUnit sin dispositivo.
 - **Repositorios con `Flow`.** Cada fuente se activa solo mientras haya colectores (`callbackFlow` + `stateIn(WhileSubscribed(5_000))`), de modo que al salir de Standby se liberan los recursos solos.
 - **Notificaciones en memoria.** El listener publica en un `StateFlow<List<StandbyNotification>>` dentro de `NotificationRepository` (singleton en `AppContainer`), con un tope de N elementos. Nada se escribe en disco.
-- **Letras desacopladas.** `interface LyricsProvider { suspend fun find(track): Lyrics? }`. La v1 trae `NoLyricsProvider`. Un proveedor real queda para el Sprint 4.2 (ver §6.3).
+- **Letras desacopladas.** `interface LyricsProvider { suspend fun find(track): Lyrics? }`. `LyricsRepository` elige `NoLyricsProvider` o LRCLIB según el ajuste opt-in (ver §6.3).
 - **Clima preparado, no implementado.** Basta con un hueco opcional en el layout de `ClockView`. No se crea ninguna interfaz vacía.
 
 ## 4. Estructura de carpetas
@@ -81,15 +81,16 @@ standBy/
         │       ├── AppConfig.kt             # nombre, constantes
         │       ├── domain/
         │       │   ├── model/               # ClockStyle, ThemeOption, MediaInfo, CalendarEvent,
-        │       │   │                        # StandbyNotification, Lyrics, UserSettings
+        │       │   │                        # StandbyNotification, Lyrics, LyricsTrack, UserSettings
         │       │   ├── StandbyConditionEvaluator.kt
-        │       │   └── LrcParser.kt         # (Sprint 4.2)
+        │       │   └── LrcParser.kt
         │       ├── data/
         │       │   ├── settings/SettingsRepository.kt
         │       │   ├── media/MediaRepository.kt
         │       │   ├── calendar/CalendarRepository.kt
         │       │   ├── notifications/NotificationRepository.kt
-        │       │   └── lyrics/LyricsProvider.kt, NoLyricsProvider.kt
+        │       │   └── lyrics/LyricsProvider.kt, NoLyricsProvider.kt,
+        │       │       LrclibLyricsProvider.kt, LyricsRepository.kt
         │       ├── platform/
         │       │   ├── dream/StandbyDreamService.kt, DreamComposeHost.kt
         │       │   ├── notifications/StandbyNotificationListener.kt
@@ -169,7 +170,8 @@ El usuario elige "Standby" como salvapantallas y "Cuándo iniciar: Mientras se c
 
 - No existe API del sistema para letras. `MediaMetadata` no tiene una clave estándar de letras, y Spotify y YouTube Music no las exponen a terceros.
 - Extraerlas de otras apps o hacer scraping está excluido por la especificación.
-- Opción viable más sencilla: **LRCLIB** (API pública y gratuita, sin clave, devuelve LRC sincronizado). Implica el permiso `INTERNET`, enviar título y artista a un tercero, y aceptar una cobertura y unos derechos que no controlamos. Se propone como **opt-in desactivado por defecto** en el Sprint 4.2, sujeto a tu aprobación.
+- Opción viable más sencilla: **LRCLIB** (API pública y gratuita, sin clave). El usuario aprobó el **opt-in desactivado por defecto** el 2026-12-15. Si lo activa, se declara `INTERNET` y se envían título, artista, álbum y duración a `lrclib.net`; no se hacen peticiones HTTP hasta que Música esté visible o vaya a serlo. Se prefiere LRC válido, con respaldo a texto plano e instrumental como estado propio. `/api/get` 404 es ausencia de letras; ante otros fallos se busca por título/artista y se acepta solo una duración a ±3 s. Las conexiones tienen timeout de 5 s y se cancelan al cambiar de pista o dejar la página.
+- Los resultados positivos y negativos se mantienen en una caché LRU en memoria de hasta 20 canciones; no se persisten ni registran metadatos de pistas. Se usa `HttpURLConnection` y `org.json` del SDK, sin dependencia HTTP adicional. La cobertura y los derechos del catálogo dependen de LRCLIB.
 - Alternativa sin red: leer archivos `.lrc` locales elegidos por el usuario.
 - La v1 funciona perfectamente sin letras (portada, artista y título).
 
@@ -197,7 +199,7 @@ El usuario elige "Standby" como salvapantallas y "Cuándo iniciar: Mientras se c
 | `BIND_NOTIFICATION_LISTENER_SERVICE` (en `<service>`) | Acceso especial | Al activar Notificaciones o Música, mediante un enlace a Ajustes |
 | `READ_CALENDAR` | Runtime (peligroso) | Al activar Calendario |
 | `<queries>` MAIN/LAUNCHER | Visibilidad de paquetes | Implícito |
-| `INTERNET` | Normal | **Solo** si se aprueba LRCLIB (Sprint 4.2) |
+| `INTERNET` | Normal | Declarado para LRCLIB; solo se usa con el ajuste de letras activado y Música visible o como destino del gesto |
 | `SYSTEM_ALERT_WINDOW` | — | Descartado (D-012) |
 | `POST_NOTIFICATIONS` | Runtime (API 33+) | Al activar `autoActivation` (D-013) |
 | `USE_FULL_SCREEN_INTENT` | Acceso especial (API 34+) | El usuario lo concede en Ajustes, mediante un botón en la app (D-013) |

@@ -42,6 +42,8 @@
     <string name="setting_show_date">Mostrar fecha</string>
     <string name="setting_show_weekday">Mostrar día de la semana</string>
     <string name="setting_show_music">Música</string>
+    <string name="setting_lyrics_lrclib">Buscar letras con LRCLIB</string>
+    <string name="setting_lyrics_privacy">Si lo activas, se envían título, artista, álbum y duración a lrclib.net.</string>
     <string name="setting_show_calendar">Calendario</string>
     <string name="setting_show_notifications">Notificaciones</string>
     <string name="setting_reset">Restablecer configuración</string>
@@ -81,6 +83,12 @@
     <string name="music_play">Reproducir</string>
     <string name="music_pause">Pausar</string>
     <string name="music_next">Pista siguiente</string>
+    <string name="music_lyrics_searching">Buscando letras…</string>
+    <string name="music_lyrics_not_found">No se encontraron letras</string>
+    <string name="music_lyrics_instrumental">Pista instrumental</string>
+    <string name="music_lyrics_error">No se pudieron cargar las letras</string>
+    <string name="music_show_lyrics">Ver letras</string>
+    <string name="music_show_artwork">Ver portada</string>
 
     <string name="calendar_empty_title">Sin eventos próximos</string>
     <string name="calendar_permission_title">Acceso al calendario</string>

@@ -35,6 +35,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setShowWeekday(value: Boolean) = launch { repository.setShowWeekday(value) }
     fun setShowCalendar(value: Boolean) = launch { repository.setShowCalendar(value) }
     fun setShowMusic(value: Boolean) = launch { repository.setShowMusic(value) }
+    fun setLyricsEnabled(value: Boolean) = launch { repository.setLyricsEnabled(value) }
     fun setShowNotifications(value: Boolean) = launch { repository.setShowNotifications(value) }
     fun reset() = launch { repository.reset() }
 

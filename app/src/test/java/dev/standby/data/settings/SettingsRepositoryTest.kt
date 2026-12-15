@@ -64,6 +64,7 @@ class SettingsRepositoryTest {
             repo.setShowWeekday(false)
             repo.setShowCalendar(true)
             repo.setShowMusic(true)
+            repo.setLyricsEnabled(true)
             repo.setShowNotifications(true)
         }
 
@@ -81,6 +82,7 @@ class SettingsRepositoryTest {
                 showWeekday = false,
                 showCalendar = true,
                 showMusic = true,
+                lyricsEnabled = true,
                 showNotifications = true,
             ),
             reopened,
@@ -93,6 +95,7 @@ class SettingsRepositoryTest {
             val repo = SettingsRepository(store)
             repo.setKeepScreenOn(false)
             repo.setClockStyle(ClockStyle.Elegant)
+            repo.setLyricsEnabled(true)
             repo.reset()
             assertEquals(UserSettings(), repo.settings.first())
         }

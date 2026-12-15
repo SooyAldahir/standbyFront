@@ -140,6 +140,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenCalendarPermission = ::requestCalendarPermission,
                         onShowMusic = viewModel::setShowMusic,
+                        onLyricsEnabled = viewModel::setLyricsEnabled,
                         onShowNotifications = viewModel::setShowNotifications,
                         onReset = viewModel::reset,
                     )

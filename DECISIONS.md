@@ -23,10 +23,12 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
 - **Decisión:** `MainActivity` (ajustes) y `StandbyActivity` separadas. Las vistas Standby van en un `HorizontalPager`.
 - **Revisar** si los ajustes llegan a necesitar subpantallas.
 
-## D-005 · Letras: interfaz `LyricsProvider` y ningún proveedor en la v1 — 2026-11-22 (propuesta)
+## D-005 · Letras opcionales mediante LRCLIB — 2026-12-15 (aprobada por el usuario)
 
-- **Decisión:** la v1 trae `NoLyricsProvider`. En el Sprint 4.2 se evaluará LRCLIB como opción desactivada por defecto, lo que exige el permiso `INTERNET`.
-- **Descartado:** scraping y lectura de datos de otras apps (lo prohíbe la especificación).
+- **Decisión:** se integra LRCLIB como proveedor opt-in, desactivado por defecto. Solo se hacen peticiones HTTP con el ajuste activo, una canción con título y artista, y la página Música visible o como destino del gesto. Si lo activa, se envían título, artista, álbum y duración a `lrclib.net`; la búsqueda se cancela al cambiar de pista o salir de la página.
+- Se prefieren las letras sincronizadas; se usan las planas cuando no hay LRC válido. Un resultado instrumental se representa como estado propio. `/api/get` 404 significa que no hay letras; otros fallos recurren a `/api/search`, que solo acepta resultados a ±3 s de duración. Cada petición tiene timeout de 5 s y `User-Agent: Standby/<versionName> (https://github.com/SooyAldahir/standbyFront)`.
+- Los resultados positivos y negativos se guardan solo en una caché LRU en memoria de hasta 20 canciones. No se persisten ni se registran títulos, artistas ni letras. El parser LRC aplica `[offset:]`, ordena las marcas y limita a cero los tiempos negativos.
+- **Alternativas descartadas:** scraping y lectura de datos privados de otras apps (prohibidos); `.lrc` locales (se difieren); nuevas dependencias HTTP (se usa `HttpURLConnection` y `org.json`).
 
 ## D-006 · Iconos y fuentes incluidos en el APK — 2026-11-22 (propuesta)
 

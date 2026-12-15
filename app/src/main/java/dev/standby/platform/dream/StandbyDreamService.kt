@@ -158,6 +158,7 @@ private fun DreamContent(
                                 onPlayPause = viewModel::playPause,
                                 onNext = viewModel::skipToNext,
                             ),
+                            onMusicPageVisibilityChanged = viewModel::setMusicPageVisible,
                             onRequestCalendarPermission = onRequestCalendarPermission,
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             onHideNotification = viewModel::hideNotification,

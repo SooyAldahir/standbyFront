@@ -42,6 +42,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setShowWeekday(value: Boolean) = set(Keys.showWeekday, value)
     suspend fun setShowCalendar(value: Boolean) = set(Keys.showCalendar, value)
     suspend fun setShowMusic(value: Boolean) = set(Keys.showMusic, value)
+    suspend fun setLyricsEnabled(value: Boolean) = set(Keys.lyricsEnabled, value)
     suspend fun setShowNotifications(value: Boolean) = set(Keys.showNotifications, value)
 
     suspend fun reset() {
@@ -65,6 +66,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             showWeekday = this[Keys.showWeekday] ?: defaults.showWeekday,
             showCalendar = this[Keys.showCalendar] ?: defaults.showCalendar,
             showMusic = this[Keys.showMusic] ?: defaults.showMusic,
+            lyricsEnabled = this[Keys.lyricsEnabled] ?: defaults.lyricsEnabled,
             showNotifications = this[Keys.showNotifications] ?: defaults.showNotifications,
         )
     }
@@ -84,6 +86,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val showWeekday = booleanPreferencesKey("show_weekday")
         val showCalendar = booleanPreferencesKey("show_calendar")
         val showMusic = booleanPreferencesKey("show_music")
+        val lyricsEnabled = booleanPreferencesKey("lyrics_enabled")
         val showNotifications = booleanPreferencesKey("show_notifications")
     }
 

@@ -20,5 +20,6 @@ data class UserSettings(
     val showWeekday: Boolean = true,
     val showCalendar: Boolean = false,
     val showMusic: Boolean = false,
+    val lyricsEnabled: Boolean = false,
     val showNotifications: Boolean = false,
 )

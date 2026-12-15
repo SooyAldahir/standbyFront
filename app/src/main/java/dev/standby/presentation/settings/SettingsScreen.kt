@@ -61,6 +61,7 @@ data class SettingsActions(
     val onShowCalendar: (Boolean) -> Unit = {},
     val onOpenCalendarPermission: () -> Unit = {},
     val onShowMusic: (Boolean) -> Unit = {},
+    val onLyricsEnabled: (Boolean) -> Unit = {},
     val onShowNotifications: (Boolean) -> Unit = {},
     val onReset: () -> Unit = {},
 )
@@ -255,6 +256,15 @@ private fun SettingsContent(
                     checked = settings.showMusic,
                     onCheckedChange = actions.onShowMusic,
                 )
+                if (settings.showMusic) {
+                    RowDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.setting_lyrics_lrclib),
+                        subtitle = stringResource(R.string.setting_lyrics_privacy),
+                        checked = settings.lyricsEnabled,
+                        onCheckedChange = actions.onLyricsEnabled,
+                    )
+                }
                 RowDivider()
                 SwitchRow(
                     title = stringResource(R.string.setting_show_calendar),

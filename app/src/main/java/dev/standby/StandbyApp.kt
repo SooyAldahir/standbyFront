@@ -7,6 +7,9 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.calendar.CalendarRepository
 import dev.standby.data.media.MediaRepository
+import dev.standby.data.lyrics.LrclibLyricsProvider
+import dev.standby.data.lyrics.LyricsRepository
+import dev.standby.data.lyrics.NoLyricsProvider
 import dev.standby.data.settings.SettingsRepository
 import dev.standby.platform.charging.ChargingActivationScheduler
 import dev.standby.platform.calendar.CalendarDataSource
@@ -53,6 +56,9 @@ class AppContainer(context: Context) {
     val notificationDisplayInfoCache = NotificationDisplayInfoCache(context)
     val mediaSessionSource = MediaSessionSource(context)
     val mediaRepository = MediaRepository(context, mediaSessionSource, notificationAccessState)
+    val noLyricsProvider = NoLyricsProvider()
+    val lrclibLyricsProvider = LrclibLyricsProvider(BuildConfig.VERSION_NAME)
+    val lyricsRepository = LyricsRepository(noLyricsProvider, lrclibLyricsProvider)
     val calendarPermissionState = CalendarPermissionState(context)
     val calendarDataSource = CalendarDataSource(context)
     val calendarRepository = CalendarRepository(calendarDataSource, calendarPermissionState)
