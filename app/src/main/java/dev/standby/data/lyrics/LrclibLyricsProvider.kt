@@ -149,10 +149,13 @@ class LrclibLyricsProvider(private val versionName: String) : LyricsProvider {
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-    private fun JSONObject.optNumber(name: String): Number? = when (val value = opt(name)) {
-        is Number -> value
-        is String -> value.toDoubleOrNull()
-        else -> null
+    private fun JSONObject.optNumber(name: String): Number? {
+        val value: Any? = opt(name)
+        return when (value) {
+            is Number -> value
+            is String -> value.toDoubleOrNull()
+            else -> null
+        }
     }
 
     private data class HttpResponse(val statusCode: Int, val body: String)
