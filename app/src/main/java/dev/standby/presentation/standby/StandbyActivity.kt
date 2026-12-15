@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -196,7 +197,7 @@ class StandbyActivity : ComponentActivity() {
         try {
             startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(android.net.Uri.parse("package:$packageName")),
+                    .setData("package:$packageName".toUri()),
             )
         } catch (error: ActivityNotFoundException) {
             Log.e(TAG, "No app settings screen is available for calendar permission", error)

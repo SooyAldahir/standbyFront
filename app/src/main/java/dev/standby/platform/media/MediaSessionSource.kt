@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.core.graphics.scale
 import dev.standby.domain.MediaSessionCandidate
 import dev.standby.domain.model.PlaybackStatus
 import dev.standby.domain.selectPreferredMediaSession
@@ -266,8 +267,7 @@ class MediaSessionSource(context: Context) {
         val longestSide = maxOf(width, height)
         if (longestSide <= MAX_ARTWORK_SIZE) return this
         val ratio = MAX_ARTWORK_SIZE.toFloat() / longestSide.toFloat()
-        return Bitmap.createScaledBitmap(
-            this,
+        return scale(
             (width * ratio).toInt().coerceAtLeast(1),
             (height * ratio).toInt().coerceAtLeast(1),
             true,

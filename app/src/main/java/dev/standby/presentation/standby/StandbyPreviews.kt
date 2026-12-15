@@ -148,14 +148,14 @@ private fun EmptyCalendarWidePreview() = EmptyCalendarPreview()
 @Composable
 private fun SampleCalendarPreview() {
     StandbyTheme {
-        CalendarView(SampleModuleData.calendar, isVisible = false)
+        CalendarView(state = SampleModuleData.calendar, isVisible = false)
     }
 }
 
 @Composable
 private fun EmptyCalendarPreview() {
     StandbyTheme {
-        CalendarView(CalendarUiState(upcomingEvents = emptyList()), isVisible = false)
+        CalendarView(state = CalendarUiState(upcomingEvents = emptyList()), isVisible = false)
     }
 }
 

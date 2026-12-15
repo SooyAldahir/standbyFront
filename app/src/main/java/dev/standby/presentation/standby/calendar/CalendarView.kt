@@ -41,8 +41,8 @@ import java.util.Locale
 fun CalendarView(
     state: CalendarUiState,
     isVisible: Boolean,
-    onRequestCalendarPermission: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onRequestCalendarPermission: () -> Unit = {},
 ) {
     if (state.permissionStatus != CalendarPermissionStatus.Granted) {
         CalendarPermissionRequiredView(state.permissionStatus, onRequestCalendarPermission, modifier)

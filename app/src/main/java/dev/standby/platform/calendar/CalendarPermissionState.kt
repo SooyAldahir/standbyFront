@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +42,7 @@ class CalendarPermissionState(context: Context) {
     }
 
     fun markRequestLaunched() {
-        preferences.edit().putBoolean(KEY_REQUESTED, true).apply()
+        preferences.edit { putBoolean(KEY_REQUESTED, true) }
     }
 
     private companion object {
