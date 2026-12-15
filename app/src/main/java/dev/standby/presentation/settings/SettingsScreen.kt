@@ -35,6 +35,7 @@ import dev.standby.domain.model.ScreenOffDelay
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
+import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.presentation.components.ActionRow
 import dev.standby.presentation.components.OptionRow
 import dev.standby.presentation.components.RowDivider
@@ -58,6 +59,7 @@ data class SettingsActions(
     val onShowDate: (Boolean) -> Unit = {},
     val onShowWeekday: (Boolean) -> Unit = {},
     val onShowCalendar: (Boolean) -> Unit = {},
+    val onOpenCalendarPermission: () -> Unit = {},
     val onShowMusic: (Boolean) -> Unit = {},
     val onShowNotifications: (Boolean) -> Unit = {},
     val onReset: () -> Unit = {},
@@ -73,6 +75,7 @@ fun SettingsScreen(
     notificationsAllowed: Boolean = false,
     notificationListenerAccessGranted: Boolean = false,
     fullScreenIntentAllowed: Boolean = true,
+    calendarPermissionStatus: CalendarPermissionStatus = CalendarPermissionStatus.Denied,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (settings != null) {
@@ -83,6 +86,7 @@ fun SettingsScreen(
                 notificationsAllowed,
                 notificationListenerAccessGranted,
                 fullScreenIntentAllowed,
+                calendarPermissionStatus,
             )
         }
     }
@@ -96,6 +100,7 @@ private fun SettingsContent(
     notificationsAllowed: Boolean,
     notificationListenerAccessGranted: Boolean,
     fullScreenIntentAllowed: Boolean,
+    calendarPermissionStatus: CalendarPermissionStatus,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -256,13 +261,20 @@ private fun SettingsContent(
                     checked = settings.showCalendar,
                     onCheckedChange = actions.onShowCalendar,
                 )
+                if (settings.showCalendar) {
+                    RowDivider()
+                    CalendarPermissionRow(
+                        status = calendarPermissionStatus,
+                        onOpenPermission = actions.onOpenCalendarPermission,
+                    )
+                }
                 RowDivider()
                 SwitchRow(
                     title = stringResource(R.string.setting_show_notifications),
                     checked = settings.showNotifications,
                     onCheckedChange = actions.onShowNotifications,
                 )
-                if (settings.showNotifications) {
+                if (settings.showNotifications || settings.showMusic) {
                     RowDivider()
                     NotificationListenerAccessRow(
                         isGranted = notificationListenerAccessGranted,
@@ -299,6 +311,21 @@ private fun SettingsContent(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
+}
+
+@Composable
+private fun CalendarPermissionRow(status: CalendarPermissionStatus, onOpenPermission: () -> Unit) {
+    val subtitle = when (status) {
+        CalendarPermissionStatus.Granted -> R.string.calendar_permission_granted
+        CalendarPermissionStatus.Denied -> R.string.calendar_permission_denied
+        CalendarPermissionStatus.DeniedPermanently -> R.string.calendar_permission_denied_permanently
+    }
+    val action = status != CalendarPermissionStatus.Granted
+    ActionRow(
+        title = stringResource(R.string.calendar_permission_title),
+        subtitle = stringResource(subtitle),
+        onClick = if (action) onOpenPermission else ({}),
+    )
 }
 
 @Composable

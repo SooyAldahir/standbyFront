@@ -73,6 +73,8 @@
     <string name="clock_time_description_24">Hora actual: %1$s</string>
 
     <string name="music_empty_title">Nada en reproducción</string>
+    <string name="music_permission_required">Permite el acceso a notificaciones para mostrar y controlar música</string>
+    <string name="music_no_metadata">La sesión activa no comparte los datos de la canción</string>
     <string name="music_artwork_description">Portada de %1$s</string>
     <string name="music_artwork_placeholder">Portada de música no disponible</string>
     <string name="music_previous">Pista anterior</string>
@@ -81,6 +83,12 @@
     <string name="music_next">Pista siguiente</string>
 
     <string name="calendar_empty_title">Sin eventos próximos</string>
+    <string name="calendar_permission_title">Acceso al calendario</string>
+    <string name="calendar_permission_granted">Permiso concedido</string>
+    <string name="calendar_permission_denied">Permite el acceso para mostrar tus próximos eventos</string>
+    <string name="calendar_permission_denied_permanently">El acceso está bloqueado. Actívalo en los ajustes de la app.</string>
+    <string name="action_allow_calendar">Permitir acceso</string>
+    <string name="action_open_app_settings">Abrir ajustes</string>
     <string name="calendar_today">Hoy</string>
     <string name="calendar_all_day">Todo el día</string>
 

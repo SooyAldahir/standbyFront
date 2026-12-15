@@ -1,7 +1,10 @@
 package dev.standby.platform.dream
 
 import android.content.res.Configuration
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.service.dreams.DreamService
+import android.util.Log
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.standby.StandbyApp
 import dev.standby.domain.DeviceOrientation
 import dev.standby.domain.StandbyCondition
 import dev.standby.domain.StandbyConditionUpdate
@@ -26,6 +30,9 @@ import dev.standby.presentation.standby.StandbyViewModel
 import dev.standby.presentation.standby.rotatedLandscape
 import dev.standby.presentation.standby.clock.ClockView
 import dev.standby.presentation.theme.StandbyTheme
+import dev.standby.presentation.settings.MainActivity
+import dev.standby.presentation.standby.music.MusicControlCallbacks
+import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
 
 class StandbyDreamService : DreamService() {
     private lateinit var composeHost: DreamComposeHost
@@ -49,20 +56,23 @@ class StandbyDreamService : DreamService() {
         val composeView = ComposeView(this)
         composeHost.installOn(composeView)
         composeView.setContent {
-            StandbyTheme {
-                DreamContent(
-                    viewModel = standbyViewModel,
-                    conditionMonitor = conditionMonitor,
-                    onNightStyleChanged = { nightStyle -> isScreenBright = !nightStyle },
-                    onScreenOff = { finish() },
-                )
-            }
+            DreamContent(
+                viewModel = standbyViewModel,
+                conditionMonitor = conditionMonitor,
+                onScreenPolicyChanged = { nightStyle, keepScreenOn ->
+                    isScreenBright = !nightStyle && keepScreenOn
+                },
+                onScreenOff = { finish() },
+                onRequestCalendarPermission = ::openMainActivityForCalendarPermission,
+                onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
+            )
         }
         setContentView(composeView)
     }
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        (application as StandbyApp).container.calendarPermissionState.refreshGrantedState()
         composeHost.onDreamingStarted()
     }
 
@@ -75,16 +85,38 @@ class StandbyDreamService : DreamService() {
         composeHost.onDestroy()
         super.onDestroy()
     }
+
+    private fun openMainActivityForCalendarPermission() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(MainActivity.EXTRA_REQUEST_CALENDAR_PERMISSION, true),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "Could not open settings to request calendar access", error)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied opening settings from the dream", error)
+        }
+    }
+
+    private companion object {
+        const val TAG = "StandbyCalendar"
+    }
 }
 
 @Composable
 private fun DreamContent(
     viewModel: StandbyViewModel,
     conditionMonitor: StandbyConditionMonitor,
-    onNightStyleChanged: (Boolean) -> Unit,
+    onScreenPolicyChanged: (nightStyle: Boolean, keepScreenOn: Boolean) -> Unit,
     onScreenOff: () -> Unit,
+    onRequestCalendarPermission: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
+    val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
     val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
     val conditionUpdates = remember(conditionMonitor) { conditionMonitor.observeUpdates() }
     val update by conditionUpdates.collectAsStateWithLifecycle(
@@ -97,47 +129,58 @@ private fun DreamContent(
     val showFullExperience = settings?.autoActivation == true && update.condition.isActive &&
         (isPortraitWindow || isLandscapeWindow)
 
-    SideEffect { onNightStyleChanged(activeSettings.clockStyle == ClockStyle.Night) }
+    StandbyTheme(activeSettings) {
+        SideEffect {
+            onScreenPolicyChanged(
+                activeSettings.clockStyle == ClockStyle.Night,
+                activeSettings.keepScreenOn,
+            )
+        }
 
-    StandbyHostSurface(
-        screenOffDelay = activeSettings.screenOffDelay,
-        onScreenOff = onScreenOff,
-    ) {
-        Crossfade(
-            targetState = showFullExperience,
-            animationSpec = tween(durationMillis = 400),
-            label = "dreamContent",
-        ) { showExperience ->
-            if (showExperience) {
-                if (isPortraitWindow) {
-                    val rotation = when (update.condition.landscapeSide) {
-                        DeviceOrientation.LandscapeLeft -> -90
-                        DeviceOrientation.LandscapeRight,
-                        DeviceOrientation.Portrait,
-                        DeviceOrientation.Flat,
-                        DeviceOrientation.Unknown,
-                        null -> 90
-                    }
-                    Box(Modifier.fillMaxSize().rotatedLandscape(rotation)) {
+        StandbyHostSurface(
+            screenOffDelay = activeSettings.screenOffDelay,
+            onScreenOff = onScreenOff,
+        ) {
+            Crossfade(
+                targetState = showFullExperience,
+                animationSpec = tween(durationMillis = 400),
+                label = "dreamContent",
+            ) { showExperience ->
+                if (showExperience) {
+                    val screenContent: @Composable () -> Unit = {
                         StandbyScreen(
                             settings = activeSettings,
-                            musicUiState = viewModel.musicUiState,
-                            calendarUiState = viewModel.calendarUiState,
+                            musicUiState = musicUiState,
+                            calendarUiState = calendarUiState,
                             notificationsUiState = notificationsUiState,
+                            musicCallbacks = MusicControlCallbacks(
+                                onPrevious = viewModel::skipToPrevious,
+                                onPlayPause = viewModel::playPause,
+                                onNext = viewModel::skipToNext,
+                            ),
+                            onRequestCalendarPermission = onRequestCalendarPermission,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
                             onHideNotification = viewModel::hideNotification,
                         )
                     }
+                    if (isPortraitWindow) {
+                        val rotation = when (update.condition.landscapeSide) {
+                            DeviceOrientation.LandscapeLeft -> -90
+                            DeviceOrientation.LandscapeRight,
+                            DeviceOrientation.Portrait,
+                            DeviceOrientation.Flat,
+                            DeviceOrientation.Unknown,
+                            null -> 90
+                        }
+                        Box(Modifier.fillMaxSize().rotatedLandscape(rotation)) {
+                            screenContent()
+                        }
+                    } else {
+                        screenContent()
+                    }
                 } else {
-                    StandbyScreen(
-                        settings = activeSettings,
-                        musicUiState = viewModel.musicUiState,
-                        calendarUiState = viewModel.calendarUiState,
-                        notificationsUiState = notificationsUiState,
-                        onHideNotification = viewModel::hideNotification,
-                    )
+                    ClockView(settings = activeSettings, isVisible = true)
                 }
-            } else {
-                ClockView(settings = activeSettings, isVisible = true)
             }
         }
     }

@@ -57,6 +57,8 @@ fun StandbyScreen(
     calendarUiState: CalendarUiState,
     notificationsUiState: NotificationsUiState,
     musicCallbacks: MusicControlCallbacks = MusicControlCallbacks(),
+    onRequestCalendarPermission: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
     onHideNotification: (String) -> Unit = {},
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
@@ -118,12 +120,16 @@ fun StandbyScreen(
 
                         StandbyPage.Music -> MusicView(
                             state = musicUiState,
-                            callbacks = musicCallbacks,
+                            callbacks = musicCallbacks.copy(
+                                onOpenNotificationSettings = onOpenNotificationSettings,
+                            ),
+                            isVisible = pagerState.currentPage == pageIndex,
                         )
 
                         StandbyPage.Calendar -> CalendarView(
                             state = calendarUiState,
                             isVisible = pagerState.currentPage == pageIndex,
+                            onRequestCalendarPermission = onRequestCalendarPermission,
                         )
 
                         StandbyPage.Notifications -> NotificationsView(

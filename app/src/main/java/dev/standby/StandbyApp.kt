@@ -5,8 +5,13 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.standby.data.notifications.NotificationRepository
+import dev.standby.data.calendar.CalendarRepository
+import dev.standby.data.media.MediaRepository
 import dev.standby.data.settings.SettingsRepository
 import dev.standby.platform.charging.ChargingActivationScheduler
+import dev.standby.platform.calendar.CalendarDataSource
+import dev.standby.platform.calendar.CalendarPermissionState
+import dev.standby.platform.media.MediaSessionSource
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
 import kotlinx.coroutines.CoroutineScope
@@ -46,4 +51,9 @@ class AppContainer(context: Context) {
     val notificationRepository = NotificationRepository()
     val notificationAccessState = NotificationAccessState(context)
     val notificationDisplayInfoCache = NotificationDisplayInfoCache(context)
+    val mediaSessionSource = MediaSessionSource(context)
+    val mediaRepository = MediaRepository(context, mediaSessionSource, notificationAccessState)
+    val calendarPermissionState = CalendarPermissionState(context)
+    val calendarDataSource = CalendarDataSource(context)
+    val calendarRepository = CalendarRepository(calendarDataSource, calendarPermissionState)
 }

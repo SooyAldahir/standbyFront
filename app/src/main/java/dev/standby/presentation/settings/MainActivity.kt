@@ -31,7 +31,8 @@ import dev.standby.domain.AutomaticActivationState
 import dev.standby.StandbyApp
 import dev.standby.platform.device.StandbyConditionMonitor
 import dev.standby.platform.dream.StandbyDreamService
-import dev.standby.platform.notifications.StandbyNotificationListener
+import dev.standby.platform.calendar.CalendarPermissionStatus
+import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
 import dev.standby.presentation.standby.StandbyActivity
 import dev.standby.presentation.theme.StandbyTheme
 import kotlinx.coroutines.flow.combine
@@ -49,6 +50,11 @@ class MainActivity : ComponentActivity() {
     private var notificationsAllowed by mutableStateOf(false)
     private var notificationListenerAccessGranted by mutableStateOf(false)
     private var fullScreenIntentAllowed by mutableStateOf(true)
+    private val calendarPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        (application as StandbyApp).container.calendarPermissionState.refresh(this)
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -105,6 +111,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             StandbyTheme {
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
+                val calendarPermissionState = (application as StandbyApp).container.calendarPermissionState
+                val calendarPermissionStatus by calendarPermissionState.status.collectAsStateWithLifecycle()
                 val actions = remember(viewModel) {
                     SettingsActions(
                         onStartStandby = {
@@ -116,7 +124,7 @@ class MainActivity : ComponentActivity() {
                             if (enabled) requestNotificationAccess()
                         },
                         onNotificationsPermission = ::requestNotificationAccess,
-                        onOpenNotificationListenerSettings = ::openNotificationListenerSettings,
+                        onOpenNotificationListenerSettings = { NotificationAccessSettingsLauncher.open(this) },
                         onFullScreenIntentPermission = ::openFullScreenIntentSettings,
                         onKeepScreenOn = viewModel::setKeepScreenOn,
                         onScreenOffDelay = viewModel::setScreenOffDelay,
@@ -126,7 +134,11 @@ class MainActivity : ComponentActivity() {
                         onTheme = viewModel::setTheme,
                         onShowDate = viewModel::setShowDate,
                         onShowWeekday = viewModel::setShowWeekday,
-                        onShowCalendar = viewModel::setShowCalendar,
+                        onShowCalendar = { enabled ->
+                            viewModel.setShowCalendar(enabled)
+                            if (enabled) requestCalendarPermission()
+                        },
+                        onOpenCalendarPermission = ::requestCalendarPermission,
                         onShowMusic = viewModel::setShowMusic,
                         onShowNotifications = viewModel::setShowNotifications,
                         onReset = viewModel::reset,
@@ -139,8 +151,17 @@ class MainActivity : ComponentActivity() {
                     notificationsAllowed = notificationsAllowed,
                     notificationListenerAccessGranted = notificationListenerAccessGranted,
                     fullScreenIntentAllowed = fullScreenIntentAllowed,
+                    calendarPermissionStatus = calendarPermissionStatus,
                 )
             }
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (intent.getBooleanExtra(EXTRA_REQUEST_CALENDAR_PERMISSION, false)) {
+            intent.removeExtra(EXTRA_REQUEST_CALENDAR_PERMISSION)
+            requestCalendarPermission()
         }
     }
 
@@ -148,6 +169,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         screenSaverStatus = readScreenSaverStatus()
         refreshNotificationAccess()
+        (application as StandbyApp).container.calendarPermissionState.refresh(this)
         synchronizeChargingActivationFromUi()
     }
 
@@ -238,30 +260,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openNotificationListenerSettings() {
-        val listenerComponent = ComponentName(this, StandbyNotificationListener::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                        .putExtra(
-                            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                            listenerComponent.flattenToString(),
-                        ),
-                )
-                return
-            } catch (error: ActivityNotFoundException) {
-                Log.w(TAG, "Notification listener detail settings are unavailable; opening the access list", error)
-            } catch (error: SecurityException) {
-                Log.w(TAG, "Could not open notification listener detail settings; opening the access list", error)
+    private fun requestCalendarPermission() {
+        val permissionState = (application as StandbyApp).container.calendarPermissionState
+        permissionState.refresh(this)
+        when (permissionState.status.value) {
+            CalendarPermissionStatus.Granted -> Unit
+            CalendarPermissionStatus.DeniedPermanently -> openCalendarAppSettings()
+            CalendarPermissionStatus.Denied -> {
+                permissionState.markRequestLaunched()
+                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
             }
         }
+    }
+
+    private fun openCalendarAppSettings() {
         try {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData("package:$packageName".toUri()),
+            )
         } catch (error: ActivityNotFoundException) {
-            Log.e(TAG, "No system screen is available to grant notification-listener access", error)
+            Log.e(TAG, "No app settings screen is available for calendar permission", error)
         } catch (error: SecurityException) {
-            Log.e(TAG, "Android denied opening notification-listener settings", error)
+            Log.e(TAG, "Android denied opening app settings for calendar permission", error)
         }
     }
 
@@ -306,10 +327,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val TAG = "StandbyActivation"
-        const val SCREEN_SAVER_COMPONENTS_KEY = "screensaver_components"
-        const val PERMISSION_PREFS = "permission_requests"
-        const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
+    companion object {
+        private const val TAG = "StandbyActivation"
+        private const val SCREEN_SAVER_COMPONENTS_KEY = "screensaver_components"
+        private const val PERMISSION_PREFS = "permission_requests"
+        private const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
+        const val EXTRA_REQUEST_CALENDAR_PERMISSION = "dev.standby.extra.REQUEST_CALENDAR_PERMISSION"
     }
 }

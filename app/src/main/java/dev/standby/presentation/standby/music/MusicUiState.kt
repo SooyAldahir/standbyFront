@@ -2,14 +2,23 @@ package dev.standby.presentation.standby.music
 
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.standby.domain.model.MediaInfo
+import dev.standby.domain.PlaybackProgressAnchor
+
+enum class MusicAvailability { NoPermission, NoSession, NoMetadata, Available }
 
 data class MusicUiState(
     val mediaInfo: MediaInfo?,
     val artwork: ImageBitmap?,
+    val availability: MusicAvailability = if (mediaInfo == null) MusicAvailability.NoSession else MusicAvailability.Available,
+    val progressAnchor: PlaybackProgressAnchor? = null,
+    val canPlayPause: Boolean = false,
+    val canSkipPrevious: Boolean = false,
+    val canSkipNext: Boolean = false,
 )
 
 data class MusicControlCallbacks(
     val onPrevious: () -> Unit = {},
     val onPlayPause: () -> Unit = {},
     val onNext: () -> Unit = {},
+    val onOpenNotificationSettings: () -> Unit = {},
 )

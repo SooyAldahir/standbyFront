@@ -21,7 +21,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,23 +39,46 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.standby.R
 import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.PlaybackStatus
+import dev.standby.domain.calculatePlaybackPositionMs
 import dev.standby.presentation.theme.Surface1
-import dev.standby.presentation.theme.TextPrimary
 import dev.standby.presentation.theme.TextSecondary
+import kotlinx.coroutines.delay
+import android.os.SystemClock
 
 @Composable
 fun MusicView(
     state: MusicUiState,
     callbacks: MusicControlCallbacks,
+    isVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
     val mediaInfo = state.mediaInfo
-    if (mediaInfo == null) {
-        EmptyMusicView(modifier)
+    if (mediaInfo == null || state.availability != MusicAvailability.Available) {
+        EmptyMusicView(state.availability, mediaInfo?.appName, callbacks, modifier)
         return
+    }
+
+    val elapsedRealtime by produceState(
+        initialValue = SystemClock.elapsedRealtime(),
+        key1 = isVisible,
+        key2 = mediaInfo.playback,
+        key3 = lifecycleOwner,
+    ) {
+        if (!isVisible || mediaInfo.playback != PlaybackStatus.Playing) return@produceState
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            value = SystemClock.elapsedRealtime()
+            while (true) {
+                delay(1_000L)
+                value = SystemClock.elapsedRealtime()
+            }
+        }
     }
 
     Row(
@@ -80,7 +106,7 @@ fun MusicView(
                 ?: mediaInfo.appName.orEmpty()
             Text(
                 text = primaryTitle,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.headlineLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -105,8 +131,13 @@ fun MusicView(
                 )
             }
 
-            PlaybackProgress(mediaInfo = mediaInfo)
-            PlaybackControls(mediaInfo = mediaInfo, callbacks = callbacks)
+            PlaybackProgress(
+                mediaInfo = mediaInfo,
+                state = state,
+                nowElapsedRealtimeMs = elapsedRealtime,
+                isVisible = isVisible,
+            )
+            PlaybackControls(state = state, mediaInfo = mediaInfo, callbacks = callbacks)
         }
     }
 }
@@ -153,12 +184,26 @@ private fun Artwork(artwork: ImageBitmap?, mediaInfo: MediaInfo, modifier: Modif
 }
 
 @Composable
-private fun PlaybackProgress(mediaInfo: MediaInfo) {
-    val position = mediaInfo.positionMs
+private fun PlaybackProgress(
+    mediaInfo: MediaInfo,
+    state: MusicUiState,
+    nowElapsedRealtimeMs: Long,
+    isVisible: Boolean,
+) {
+    val anchor = state.progressAnchor
+    val position = calculatePlaybackPositionMs(
+        positionMs = mediaInfo.positionMs,
+        lastPositionUpdateTimeMs = anchor?.lastPositionUpdateTimeMs,
+        nowElapsedRealtimeMs = nowElapsedRealtimeMs,
+        speed = anchor?.speed,
+        isPlaying = isVisible && mediaInfo.playback == PlaybackStatus.Playing,
+        durationMs = mediaInfo.durationMs,
+    )
     val duration = mediaInfo.durationMs
     if (position == null || duration == null || duration <= 0L) return
 
     val progress = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val progressColor = MaterialTheme.colorScheme.primary
     androidx.compose.foundation.Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -174,7 +219,7 @@ private fun PlaybackProgress(mediaInfo: MediaInfo) {
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
         )
         drawRoundRect(
-            color = TextPrimary.copy(alpha = 0.84f),
+            color = progressColor.copy(alpha = 0.9f),
             size = androidx.compose.ui.geometry.Size(size.width * progress, size.height),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
         )
@@ -182,7 +227,7 @@ private fun PlaybackProgress(mediaInfo: MediaInfo) {
 }
 
 @Composable
-private fun PlaybackControls(mediaInfo: MediaInfo, callbacks: MusicControlCallbacks) {
+private fun PlaybackControls(state: MusicUiState, mediaInfo: MediaInfo, callbacks: MusicControlCallbacks) {
     val mainActionDescription = stringResource(
         if (mediaInfo.playback == PlaybackStatus.Playing) R.string.music_pause else R.string.music_play,
     )
@@ -193,16 +238,18 @@ private fun PlaybackControls(mediaInfo: MediaInfo, callbacks: MusicControlCallba
     ) {
         IconButton(
             onClick = callbacks.onPrevious,
+            enabled = state.canSkipPrevious,
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_skip_previous),
                 contentDescription = stringResource(R.string.music_previous),
-                tint = TextSecondary,
+                tint = if (state.canSkipPrevious) TextSecondary else TextSecondary.copy(alpha = 0.32f),
             )
         }
         IconButton(
             onClick = callbacks.onPlayPause,
+            enabled = state.canPlayPause,
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
@@ -213,25 +260,37 @@ private fun PlaybackControls(mediaInfo: MediaInfo, callbacks: MusicControlCallba
                     if (mediaInfo.playback == PlaybackStatus.Playing) R.drawable.ic_pause else R.drawable.ic_play,
                 ),
                 contentDescription = mainActionDescription,
-                tint = TextPrimary,
+                tint = if (state.canPlayPause) MaterialTheme.colorScheme.primary else TextSecondary.copy(alpha = 0.32f),
                 modifier = Modifier.size(25.dp),
             )
         }
         IconButton(
             onClick = callbacks.onNext,
+            enabled = state.canSkipNext,
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_skip_next),
                 contentDescription = stringResource(R.string.music_next),
-                tint = TextSecondary,
+                tint = if (state.canSkipNext) TextSecondary else TextSecondary.copy(alpha = 0.32f),
             )
         }
     }
 }
 
 @Composable
-private fun EmptyMusicView(modifier: Modifier = Modifier) {
+private fun EmptyMusicView(
+    availability: MusicAvailability,
+    appName: String?,
+    callbacks: MusicControlCallbacks,
+    modifier: Modifier = Modifier,
+) {
+    val message = when (availability) {
+        MusicAvailability.NoPermission -> R.string.music_permission_required
+        MusicAvailability.NoMetadata -> R.string.music_no_metadata
+        MusicAvailability.NoSession,
+        MusicAvailability.Available -> R.string.music_empty_title
+    }
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -245,9 +304,27 @@ private fun EmptyMusicView(modifier: Modifier = Modifier) {
         )
         Text(
             modifier = Modifier.padding(top = 14.dp),
-            text = stringResource(R.string.music_empty_title),
+            text = stringResource(message),
             color = TextSecondary,
             style = MaterialTheme.typography.titleMedium,
         )
+        if (availability == MusicAvailability.NoMetadata) {
+            appName?.takeIf(String::isNotBlank)?.let { name ->
+                Text(
+                    modifier = Modifier.padding(top = 5.dp),
+                    text = name,
+                    color = TextSecondary.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (availability == MusicAvailability.NoPermission) {
+            TextButton(
+                onClick = callbacks.onOpenNotificationSettings,
+                modifier = Modifier.padding(top = 5.dp),
+            ) {
+                Text(stringResource(R.string.action_allow_notifications))
+            }
+        }
     }
 }

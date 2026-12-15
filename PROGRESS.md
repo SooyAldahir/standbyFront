@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** 3 — Sprint 3.1 en curso (delegado a Codex). Fases 0–2 commiteadas en la rama `fase-1-2` (923984d, 255114c).
-**Siguiente paso:** el Sprint 3.1 está verificado; falta probarlo en el S25 Ultra con notificaciones reales.
+**Fase actual:** implementación de Sprint 3.2, 3.3 y 4.1 completada en `sprint/3.2-4.1`; pendiente de compilación, tests/lint y pruebas en dispositivo por el Tech Lead.
+**Siguiente paso:** ejecutar `assembleDebug`, `testDebugUnitTest` y `lintDebug`; después validar música, calendario y ajustes en el S25 Ultra. Esta sesión no ejecutó Gradle por la limitación del sandbox.
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -105,21 +105,30 @@ Cambios respecto al plan del `README.md`, con su motivo:
 - [ ] **Pendiente:** prueba en el S25 Ultra
 
 **Sprint 3.2 · Música**
-- [ ] `MediaSessionSource`: sesión activa, cambios de sesión y de metadatos
-- [ ] Portada, título, artista, app, estado y progreso
-- [ ] Controles (play/pausa, anterior, siguiente)
-- [ ] Estados sin sesión o sin permiso
+- [x] `MediaSessionSource`: sesión activa, selección que prioriza reproducción, cambios de sesión/metadatos/PlaybackState y cierre de listeners/callbacks
+- [x] Portada, título, artista, app, estado, posición y duración; portada limitada a 512 px
+- [x] Controles play/pausa, anterior y siguiente habilitados según `PlaybackState.actions`
+- [x] Estados sin sesión, sin permiso y sin metadatos; enlace al acceso a notificaciones
+- [x] Selección/mapeo de sesión y cálculo de progreso cubiertos por tests unitarios (añadidos, no ejecutados en este sandbox)
+- [x] Datos de música eliminados del uso de ejecución de `SampleModuleData`; conservados solo para previews (D-010)
+- [ ] Compilación, tests/lint y prueba en S25 Ultra
 
 **Sprint 3.3 · Calendario**
-- [ ] Permiso `READ_CALENDAR` a demanda
-- [ ] Consulta de `Instances` (próximos 7 días) + `ContentObserver`
-- [ ] Próximo evento, lista, estado vacío y estado de permiso denegado
+- [x] `READ_CALENDAR` a demanda desde Settings o Calendar View; estado denegado/permanente y enlace a ajustes de la app
+- [x] Consulta de instancias de los próximos siete días en IO; calendarios visibles, eventos no cancelados y `ContentObserver`
+- [x] Reconsulta al cambiar el día o la zona horaria; liberación del observer al cerrar el Flow
+- [x] Próximo evento, lista, estado vacío y estados de permiso
+- [x] Mapeo de eventos normales, de día completo y multi-día con tests unitarios (añadidos, no ejecutados en este sandbox)
+- [x] Datos de calendario eliminados del uso de ejecución de `SampleModuleData`; conservados solo para previews (D-010)
+- [ ] Compilación, tests/lint y prueba en S25 Ultra
 - Aceptación: las tres integraciones con datos reales.
 
 ### Fase 4 — Personalización
 **Sprint 4.1**
-- [ ] Todos los ajustes conectados a Standby (estilo, formato, tema, módulos visibles)
-- [ ] Restablecer configuración
+- [x] Ajustes reflejados en Activity y Dream: estilo/formato del reloj, acento, modo Night, módulos, fecha y día
+- [x] El acento se aplica a los módulos y el modo Night conserva el rojo y el brillo reducido
+- [x] Restablecer configuración conserva el diálogo de confirmación y llama a `SettingsRepository.reset()`
+- [ ] Compilación, tests/lint y verificación en S25 Ultra
 
 **Sprint 4.2**
 - [ ] Decisión sobre letras (LRCLIB opt-in / `.lrc` local / ninguna) → `DECISIONS.md`

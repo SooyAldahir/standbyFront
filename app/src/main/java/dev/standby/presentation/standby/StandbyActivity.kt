@@ -1,12 +1,18 @@
 package dev.standby.presentation.standby
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,8 +25,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.UserSettings
+import dev.standby.StandbyApp
+import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.platform.device.StandbyConditionMonitor
+import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
 import dev.standby.presentation.theme.StandbyTheme
+import dev.standby.presentation.standby.music.MusicControlCallbacks
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -35,6 +45,11 @@ class StandbyActivity : ComponentActivity() {
 
     private var latestSettings: UserSettings? = null
     private var screenOffExpired by mutableStateOf(false)
+    private val calendarPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        (application as StandbyApp).container.calendarPermissionState.refresh(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,10 +84,12 @@ class StandbyActivity : ComponentActivity() {
         }
 
         setContent {
-            StandbyTheme {
-                val settings by viewModel.settings.collectAsStateWithLifecycle()
-                val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
-                val activeSettings = settings ?: UserSettings()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
+            val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
+            val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
+            val activeSettings = settings ?: UserSettings()
+            StandbyTheme(activeSettings) {
                 StandbyHostSurface(
                     screenOffDelay = activeSettings.screenOffDelay,
                     timerEnabled = !screenOffExpired,
@@ -89,9 +106,16 @@ class StandbyActivity : ComponentActivity() {
                 ) {
                     StandbyScreen(
                         settings = activeSettings,
-                        musicUiState = viewModel.musicUiState,
-                        calendarUiState = viewModel.calendarUiState,
+                        musicUiState = musicUiState,
+                        calendarUiState = calendarUiState,
                         notificationsUiState = notificationsUiState,
+                        musicCallbacks = MusicControlCallbacks(
+                            onPrevious = viewModel::skipToPrevious,
+                            onPlayPause = viewModel::playPause,
+                            onNext = viewModel::skipToNext,
+                        ),
+                        onRequestCalendarPermission = ::requestCalendarPermission,
+                        onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
                         onHideNotification = viewModel::hideNotification,
                     )
                 }
@@ -102,6 +126,9 @@ class StandbyActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        val container = (application as StandbyApp).container
+        container.notificationAccessState.refresh()
+        container.calendarPermissionState.refresh(this)
     }
 
     override fun onStop() {
@@ -152,7 +179,34 @@ class StandbyActivity : ComponentActivity() {
         }
     }
 
+    private fun requestCalendarPermission() {
+        val permissionState = (application as StandbyApp).container.calendarPermissionState
+        permissionState.refresh(this)
+        when (permissionState.status.value) {
+            CalendarPermissionStatus.Granted -> Unit
+            CalendarPermissionStatus.DeniedPermanently -> openAppDetailsSettings()
+            CalendarPermissionStatus.Denied -> {
+                permissionState.markRequestLaunched()
+                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+            }
+        }
+    }
+
+    private fun openAppDetailsSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(android.net.Uri.parse("package:$packageName")),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "No app settings screen is available for calendar permission", error)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied opening app settings for calendar permission", error)
+        }
+    }
+
     companion object {
+        private const val TAG = "StandbyCalendar"
         const val EXTRA_OPENED_AUTOMATICALLY = "dev.standby.extra.OPENED_AUTOMATICALLY"
         const val RESULT_MANUAL_EXIT = 41
         const val RESULT_AUTOMATIC_EXIT = 42

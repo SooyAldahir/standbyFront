@@ -20,9 +20,10 @@ private val previewTime = LocalDateTime.of(2026, 11, 22, 21, 8)
 
 @Composable
 private fun ClockPreview(style: ClockStyle) {
-    StandbyTheme {
+    val settings = UserSettings(clockStyle = style)
+    StandbyTheme(settings) {
         ClockView(
-            settings = UserSettings(clockStyle = style),
+            settings = settings,
             isVisible = false,
             nowOverride = previewTime,
         )
@@ -83,9 +84,10 @@ private fun StandbyWidePreview() {
 
 @Composable
 private fun StandbyPagerPreview() {
-    StandbyTheme {
+    val settings = UserSettings(showMusic = true, showCalendar = true, showNotifications = true)
+    StandbyTheme(settings) {
         StandbyScreen(
-            settings = UserSettings(showMusic = true, showCalendar = true, showNotifications = true),
+            settings = settings,
             musicUiState = SampleModuleData.music,
             calendarUiState = SampleModuleData.calendar,
             notificationsUiState = NotificationsUiState(notifications = emptyList()),
@@ -112,14 +114,18 @@ private fun EmptyMusicWidePreview() = EmptyMusicPreview()
 @Composable
 private fun SampleMusicPreview() {
     StandbyTheme {
-        MusicView(SampleModuleData.music, callbacks = MusicControlCallbacks())
+        MusicView(SampleModuleData.music, callbacks = MusicControlCallbacks(), isVisible = false)
     }
 }
 
 @Composable
 private fun EmptyMusicPreview() {
     StandbyTheme {
-        MusicView(MusicUiState(mediaInfo = null, artwork = null), callbacks = MusicControlCallbacks())
+        MusicView(
+            MusicUiState(mediaInfo = null, artwork = null),
+            callbacks = MusicControlCallbacks(),
+            isVisible = false,
+        )
     }
 }
 

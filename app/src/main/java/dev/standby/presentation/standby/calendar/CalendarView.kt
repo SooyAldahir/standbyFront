@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -25,10 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.standby.R
 import dev.standby.domain.model.CalendarEvent
+import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.presentation.standby.rememberCurrentDateTime
 import dev.standby.presentation.standby.clock.formatMonthYear
 import dev.standby.presentation.standby.clock.formatWeekday
-import dev.standby.presentation.theme.TextPrimary
 import dev.standby.presentation.theme.TextSecondary
 import java.time.LocalDate
 import java.time.ZoneId
@@ -37,7 +38,17 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @Composable
-fun CalendarView(state: CalendarUiState, isVisible: Boolean, modifier: Modifier = Modifier) {
+fun CalendarView(
+    state: CalendarUiState,
+    isVisible: Boolean,
+    onRequestCalendarPermission: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    if (state.permissionStatus != CalendarPermissionStatus.Granted) {
+        CalendarPermissionRequiredView(state.permissionStatus, onRequestCalendarPermission, modifier)
+        return
+    }
+
     val now = rememberCurrentDateTime(isVisible)
     val nowInstant = now.atZone(ZoneId.systemDefault()).toInstant()
     val events = state.upcomingEvents.asSequence()
@@ -74,11 +85,11 @@ fun CalendarView(state: CalendarUiState, isVisible: Boolean, modifier: Modifier 
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 key(events.first().id) {
-                    EventRow(event = events.first(), highlighted = true, locale = locale)
+                    EventRow(event = events.first(), highlighted = true, today = today, locale = locale)
                 }
                 events.drop(1).take(3).forEach { event ->
                     key(event.id) {
-                        EventRow(event = event, highlighted = false, locale = locale)
+                        EventRow(event = event, highlighted = false, today = today, locale = locale)
                     }
                 }
             }
@@ -105,7 +116,7 @@ private fun TodayBlock(today: LocalDate, locale: Locale, modifier: Modifier = Mo
         Text(
             modifier = Modifier.padding(top = 1.dp),
             text = today.dayOfMonth.toString(),
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp),
             maxLines = 1,
         )
@@ -121,19 +132,25 @@ private fun TodayBlock(today: LocalDate, locale: Locale, modifier: Modifier = Mo
 }
 
 @Composable
-private fun EventRow(event: CalendarEvent, highlighted: Boolean, locale: Locale) {
+private fun EventRow(event: CalendarEvent, highlighted: Boolean, today: LocalDate, locale: Locale) {
     val eventColor = event.colorArgb?.let { Color(it) } ?: TextSecondary
+    val eventStart = event.start.atZone(ZoneId.systemDefault())
+    val eventDate = eventStart.toLocalDate()
     val eventTime = if (event.allDay) {
         stringResource(R.string.calendar_all_day)
     } else {
-        event.start.atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+        eventStart.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    }
+    val datePrefix = if (eventDate != today) {
+        eventDate.format(DateTimeFormatter.ofPattern("EEE d MMM", locale)) + " · "
+    } else {
+        ""
     }
 
     Column {
         Text(
-            text = eventTime,
-            color = if (highlighted) TextPrimary else TextSecondary,
+            text = datePrefix + eventTime,
+            color = if (highlighted) MaterialTheme.colorScheme.primary else TextSecondary,
             style = if (highlighted) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
             maxLines = 1,
         )
@@ -149,7 +166,7 @@ private fun EventRow(event: CalendarEvent, highlighted: Boolean, locale: Locale)
             Spacer(Modifier.width(11.dp))
             Text(
                 text = event.title,
-                color = if (highlighted) TextPrimary else TextSecondary,
+                color = if (highlighted) MaterialTheme.colorScheme.primary else TextSecondary,
                 style = if (highlighted) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -166,5 +183,37 @@ private fun EmptyCalendarView(modifier: Modifier = Modifier) {
             color = TextSecondary,
             style = MaterialTheme.typography.titleMedium,
         )
+    }
+}
+
+@Composable
+private fun CalendarPermissionRequiredView(
+    status: CalendarPermissionStatus,
+    onRequestCalendarPermission: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val message = if (status == CalendarPermissionStatus.DeniedPermanently) {
+        R.string.calendar_permission_denied_permanently
+    } else {
+        R.string.calendar_permission_denied
+    }
+    val action = if (status == CalendarPermissionStatus.DeniedPermanently) {
+        R.string.action_open_app_settings
+    } else {
+        R.string.action_allow_calendar
+    }
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(message),
+            color = TextSecondary,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        TextButton(onClick = onRequestCalendarPermission, modifier = Modifier.padding(top = 4.dp)) {
+            Text(stringResource(action))
+        }
     }
 }

@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import dev.standby.R
 import dev.standby.domain.model.StandbyNotification
 import dev.standby.presentation.theme.Surface2
-import dev.standby.presentation.theme.TextPrimary
 import dev.standby.presentation.theme.TextSecondary
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -143,7 +142,7 @@ private fun NotificationRow(
             notification.title?.takeIf(String::isNotBlank)?.let { title ->
                 Text(
                     text = title,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

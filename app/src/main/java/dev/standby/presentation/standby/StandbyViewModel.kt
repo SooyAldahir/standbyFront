@@ -5,17 +5,27 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.compose.ui.graphics.asImageBitmap
 import dev.standby.StandbyApp
+import dev.standby.data.calendar.CalendarRepository
+import dev.standby.data.media.MediaRepository
+import dev.standby.data.media.MediaRepositoryState
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.settings.SettingsRepository
 import dev.standby.domain.model.UserSettings
+import dev.standby.platform.calendar.CalendarPermissionState
 import dev.standby.presentation.standby.calendar.CalendarUiState
+import dev.standby.presentation.standby.music.MusicAvailability
 import dev.standby.presentation.standby.music.MusicUiState
 import dev.standby.presentation.standby.notifications.NotificationsUiState
 import dev.standby.presentation.standby.notifications.NotificationUiItem
-import dev.standby.presentation.standby.sample.SampleModuleData
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,13 +36,48 @@ class StandbyViewModel(
     private val notificationRepository: NotificationRepository,
     private val notificationAccessState: NotificationAccessState,
     private val notificationDisplayInfoCache: NotificationDisplayInfoCache,
+    private val mediaRepository: MediaRepository,
+    private val calendarRepository: CalendarRepository,
+    private val calendarPermissionState: CalendarPermissionState,
 ) : ViewModel() {
 
     val settings: StateFlow<UserSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 
-    val musicUiState: MusicUiState = SampleModuleData.music
-    val calendarUiState: CalendarUiState = SampleModuleData.calendar
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val musicUiState: StateFlow<MusicUiState> = settings
+        .filterNotNull()
+        .flatMapLatest { currentSettings ->
+            if (currentSettings.showMusic) {
+                mediaRepository.media.map(::toMusicUiState)
+            } else {
+                flowOf(MusicUiState(mediaInfo = null, artwork = null))
+            }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            MusicUiState(mediaInfo = null, artwork = null),
+        )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val calendarUiState: StateFlow<CalendarUiState> = settings
+        .filterNotNull()
+        .flatMapLatest { currentSettings ->
+            if (currentSettings.showCalendar) {
+                combine(
+                    calendarRepository.upcomingEvents,
+                    calendarPermissionState.status,
+                ) { events, permissionStatus -> CalendarUiState(events, permissionStatus) }
+            } else {
+                flowOf(CalendarUiState(emptyList(), calendarPermissionState.status.value))
+            }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            CalendarUiState(emptyList(), calendarPermissionState.status.value),
+        )
     val notificationsUiState: StateFlow<NotificationsUiState> = combine(
         notificationRepository.notifications,
         notificationRepository.hiddenKeys,
@@ -60,9 +105,35 @@ class StandbyViewModel(
 
     init {
         notificationAccessState.refresh()
+        calendarPermissionState.refreshGrantedState()
     }
 
     fun hideNotification(key: String) = notificationRepository.hide(key)
+    fun playPause() = mediaRepository.playPause()
+    fun skipToPrevious() = mediaRepository.skipToPrevious()
+    fun skipToNext() = mediaRepository.skipToNext()
+
+    private fun toMusicUiState(state: MediaRepositoryState): MusicUiState = when (state) {
+        MediaRepositoryState.NoPermission -> MusicUiState(
+            mediaInfo = null,
+            artwork = null,
+            availability = MusicAvailability.NoPermission,
+        )
+        MediaRepositoryState.NoSession -> MusicUiState(
+            mediaInfo = null,
+            artwork = null,
+            availability = MusicAvailability.NoSession,
+        )
+        is MediaRepositoryState.Session -> MusicUiState(
+            mediaInfo = state.mediaInfo,
+            artwork = state.artwork?.asImageBitmap(),
+            availability = if (state.hasMetadata) MusicAvailability.Available else MusicAvailability.NoMetadata,
+            progressAnchor = state.progressAnchor,
+            canPlayPause = state.canPlayPause,
+            canSkipPrevious = state.canSkipPrevious,
+            canSkipNext = state.canSkipNext,
+        )
+    }
 
     companion object {
         val Factory = viewModelFactory {
@@ -73,6 +144,9 @@ class StandbyViewModel(
                     notificationRepository = app.container.notificationRepository,
                     notificationAccessState = app.container.notificationAccessState,
                     notificationDisplayInfoCache = app.container.notificationDisplayInfoCache,
+                    mediaRepository = app.container.mediaRepository,
+                    calendarRepository = app.container.calendarRepository,
+                    calendarPermissionState = app.container.calendarPermissionState,
                 )
             }
         }

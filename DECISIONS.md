@@ -52,8 +52,9 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
 ## D-010 · Datos de muestra temporales en el Sprint 1.2 — 2026-11-22
 
 - **Contexto:** el README pide que el Sprint 1.2 muestre Music, Calendar y Notifications View "con datos simulados", y que la experiencia se pueda navegar en el dispositivo. AGENTS.md limita los mocks a `@Preview` y tests.
-- **Decisión:** se permite un único archivo `presentation/standby/sample/SampleModuleData.kt`, marcado como TEMPORAL, que alimenta esas tres vistas mientras no existan sus integraciones. Cada sprint de la Fase 3 (3.1 notificaciones, 3.2 música, 3.3 calendario) tiene como criterio de aceptación eliminar la parte correspondiente. Al cerrar la Fase 3, el archivo no debe existir.
+- **Decisión:** se permite un único archivo `presentation/standby/sample/SampleModuleData.kt`, marcado como TEMPORAL, que alimenta esas tres vistas mientras no existan sus integraciones. Cada sprint de la Fase 3 (3.1 notificaciones, 3.2 música, 3.3 calendario) elimina la parte de ejecución correspondiente.
 - Los modelos de dominio no dependen de Android. Portadas e iconos (`ImageBitmap`) viajan en el estado de UI, no en el dominio.
+- **Actualización — 2026-12-15:** tras conectar las integraciones reales, `SampleModuleData.kt` se conserva únicamente como fuente de `@Preview` para Music y Calendar. Notificaciones no usa muestras.
 
 ## D-011 · Comportamiento del salvapantallas (Sprint 2.1) — 2026-11-22
 
@@ -82,3 +83,21 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
   4. Lo gobierna `autoActivation` (D-012): si está desactivado, el job se cancela.
 - **Permisos nuevos:** `POST_NOTIFICATIONS` (runtime, se pide al activar `autoActivation`), `USE_FULL_SCREEN_INTENT` (en Android 14+ lo concede el usuario en Ajustes) y `RECEIVE_BOOT_COMPLETED` (job persistente). No se usan servicios en primer plano ni `SYSTEM_ALERT_WINDOW`.
 - **Riesgo:** la latencia del job (de segundos a minutos) depende del sistema. Si en la prueba en el dispositivo resulta inaceptable, se vuelve a la alternativa de solo dream con un timeout corto.
+
+## D-014 · Sesiones multimedia y progreso visible — 2026-12-15
+
+- **Contexto:** Music View lee sesiones de otras apps mediante el permiso especial ya usado por notificaciones. Las sesiones, metadatos y portadas solo son necesarios durante Standby.
+- **Decisión:** `MediaSessionSource` registra el listener de sesiones y callbacks de controladores dentro de `callbackFlow`; se desregistran en `awaitClose`. Se prioriza una sesión que esté reproduciendo. Las portadas se decodifican/escalan a un máximo de 512 px y el avance de posición se actualiza a 1 Hz solo mientras Music View está visible.
+- **Descartado:** servicio multimedia permanente, almacenamiento de metadatos o dependencia de imágenes externa.
+
+## D-015 · Consulta y permisos del calendario — 2026-12-15
+
+- **Contexto:** Calendar View debe consultar únicamente los próximos siete días cuando el módulo está visible y autorizado.
+- **Decisión:** `CalendarDataSource` observa `CalendarContract.CONTENT_URI` y consulta `Instances` en IO; limita los resultados a calendarios visibles y excluye eventos cancelados. El permiso se pide desde Settings o Calendar View. `START_DAY`/`END_DAY` convierten eventos de día completo a medianoche local y se conservan como `Instant` en el dominio.
+- El registro persistente guarda solamente si ya se solicitó `READ_CALENDAR`, para distinguir el rechazo inicial del rechazo permanente. No se guarda ningún contenido de eventos.
+- **Descartado:** consultar eventos sin permiso o persistir títulos/detalles.
+
+## D-016 · Aplicación de acento en Standby — 2026-12-15
+
+- **Contexto:** el tema/acento ya coloreaba el reloj, pero no los módulos Music y Calendar.
+- **Decisión:** `StandbyTheme` recibe `UserSettings` en Activity y Dream y asigna el acento a los colores primarios de todos los módulos. El estilo Night conserva su rojo en toda la experiencia. En Activity, `keepScreenOn` controla el flag de ventana; en Dream se combina con Night mediante `DreamService.setScreenBright`, la capacidad del sistema para permitir que la pantalla se atenúe. El diálogo existente de restablecimiento sigue usando `SettingsRepository.reset()`.

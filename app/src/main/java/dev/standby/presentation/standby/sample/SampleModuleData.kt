@@ -1,4 +1,4 @@
-// TEMPORAL — se elimina en Sprints 3.1/3.2/3.3
+// Datos exclusivos para @Preview. Standby en ejecución siempre usa repositorios del sistema.
 package dev.standby.presentation.standby.sample
 
 import dev.standby.domain.model.CalendarEvent
@@ -22,6 +22,9 @@ object SampleModuleData {
             durationMs = 214_000L,
         ),
         artwork = null,
+        canPlayPause = true,
+        canSkipPrevious = true,
+        canSkipNext = true,
     )
 
     val calendar = CalendarUiState(
