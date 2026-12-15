@@ -111,8 +111,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             StandbyTheme {
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
-                val calendarPermissionState = (application as StandbyApp).container.calendarPermissionState
-                val calendarPermissionStatus by calendarPermissionState.status.collectAsStateWithLifecycle()
+                val container = (application as StandbyApp).container
+                val calendarPermissionStatus by container.calendarPermissionState.status.collectAsStateWithLifecycle()
+                val lightSensorAvailable = remember(container) {
+                    container.ambientLightMonitor.isSensorAvailable()
+                }
                 val actions = remember(viewModel) {
                     SettingsActions(
                         onStartStandby = {
@@ -123,6 +126,7 @@ class MainActivity : ComponentActivity() {
                             synchronizeChargingActivationFromUi(enabled)
                             if (enabled) requestNotificationAccess()
                         },
+                        onAutoNightMode = viewModel::setAutoNightMode,
                         onNotificationsPermission = ::requestNotificationAccess,
                         onOpenNotificationListenerSettings = { NotificationAccessSettingsLauncher.open(this) },
                         onFullScreenIntentPermission = ::openFullScreenIntentSettings,
@@ -134,6 +138,7 @@ class MainActivity : ComponentActivity() {
                         onTheme = viewModel::setTheme,
                         onShowDate = viewModel::setShowDate,
                         onShowWeekday = viewModel::setShowWeekday,
+                        onShowNextAlarm = viewModel::setShowNextAlarm,
                         onShowCalendar = { enabled ->
                             viewModel.setShowCalendar(enabled)
                             if (enabled) requestCalendarPermission()
@@ -153,6 +158,7 @@ class MainActivity : ComponentActivity() {
                     notificationListenerAccessGranted = notificationListenerAccessGranted,
                     fullScreenIntentAllowed = fullScreenIntentAllowed,
                     calendarPermissionStatus = calendarPermissionStatus,
+                    lightSensorAvailable = lightSensorAvailable,
                 )
             }
         }

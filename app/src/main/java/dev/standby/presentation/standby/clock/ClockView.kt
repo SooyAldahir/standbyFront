@@ -2,6 +2,7 @@ package dev.standby.presentation.standby.clock
 
 import android.text.format.DateFormat
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,14 +12,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -29,26 +37,33 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.standby.R
+import dev.standby.domain.formatNextAlarm
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
 import dev.standby.presentation.standby.rememberCurrentDateTime
 import dev.standby.presentation.theme.Inter
+import dev.standby.presentation.theme.LocalStandbyNightMode
+import dev.standby.presentation.theme.NIGHT_MODE_TRANSITION_MS
 import dev.standby.presentation.theme.NightRed
 import dev.standby.presentation.theme.NightRedDim
 import dev.standby.presentation.theme.SerifDisplay
 import dev.standby.presentation.theme.standbyContentColor
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 @Composable
 fun ClockView(
     settings: UserSettings,
     isVisible: Boolean,
     modifier: Modifier = Modifier,
+    nextAlarm: NextAlarm? = null,
     nowOverride: LocalDateTime? = null,
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
+    val isNightMode = LocalStandbyNightMode.current
     val now = rememberCurrentDateTime(isVisible, nowOverride)
     val use24Hour = when (settings.timeFormat) {
         TimeFormat.System -> DateFormat.is24HourFormat(context)
@@ -60,10 +75,24 @@ fun ClockView(
     val date = now.toLocalDate()
     val weekdayText = formatWeekday(date, locale)
     val dateText = formatCalendarDate(date, locale)
-    val fullDescription = if (period == null) {
-        androidx.compose.ui.res.stringResource(R.string.clock_time_description_24, timeText)
+    val tomorrowLabel = stringResource(R.string.clock_alarm_tomorrow)
+    val alarmText = if (settings.showNextAlarm) {
+        val zoneId = ZoneId.systemDefault()
+        formatNextAlarm(
+            alarm = nextAlarm,
+            nowMillis = now.atZone(zoneId).toInstant().toEpochMilli(),
+            use24Hour = use24Hour,
+            zoneId = zoneId,
+            locale = locale,
+            tomorrowLabel = tomorrowLabel,
+        )
     } else {
-        androidx.compose.ui.res.stringResource(R.string.clock_time_description, timeText, period)
+        null
+    }
+    val fullDescription = if (period == null) {
+        stringResource(R.string.clock_time_description_24, timeText)
+    } else {
+        stringResource(R.string.clock_time_description, timeText, period)
     }
 
     BoxWithConstraints(
@@ -91,14 +120,27 @@ fun ClockView(
                 },
                 widthRatio = if (dateFocused) 0.92f else 0.96f,
             )
-            val color = standbyContentColor(style, settings.theme)
-            val secondaryColor = if (style == ClockStyle.Night) NightRedDim else color.copy(alpha = 0.72f)
+            val effectiveNight = isNightMode || style == ClockStyle.Night
+            val targetColor = if (effectiveNight) NightRed else standbyContentColor(style, settings.theme)
+            val targetSecondaryColor = if (effectiveNight) NightRedDim else targetColor.copy(alpha = 0.72f)
+            val color by animateColorAsState(
+                targetValue = targetColor,
+                animationSpec = tween(durationMillis = NIGHT_MODE_TRANSITION_MS),
+                label = "clockPrimaryColor",
+            )
+            val secondaryColor by animateColorAsState(
+                targetValue = targetSecondaryColor,
+                animationSpec = tween(durationMillis = NIGHT_MODE_TRANSITION_MS),
+                label = "clockSecondaryColor",
+            )
+
             when (style) {
                 ClockStyle.Minimal -> StandardClock(
                     timeText = timeText,
                     period = period,
                     weekday = weekdayText,
                     date = dateText,
+                    alarmText = alarmText,
                     showWeekday = settings.showWeekday,
                     showDate = settings.showDate,
                     fontSize = clockFontSize,
@@ -113,6 +155,7 @@ fun ClockView(
                     period = period,
                     weekday = weekdayText,
                     date = dateText,
+                    alarmText = alarmText,
                     showWeekday = settings.showWeekday,
                     showDate = settings.showDate,
                     fontSize = clockFontSize,
@@ -127,6 +170,7 @@ fun ClockView(
                     period = period,
                     weekday = weekdayText,
                     date = dateText,
+                    alarmText = alarmText,
                     showWeekday = settings.showWeekday,
                     showDate = settings.showDate,
                     fontSize = clockFontSize,
@@ -141,6 +185,7 @@ fun ClockView(
                     period = period,
                     weekday = weekdayText,
                     date = dateText,
+                    alarmText = alarmText,
                     showWeekday = settings.showWeekday,
                     showDate = settings.showDate,
                     fontSize = clockFontSize,
@@ -153,13 +198,14 @@ fun ClockView(
                     period = period,
                     weekday = weekdayText,
                     date = dateText,
+                    alarmText = alarmText,
                     showWeekday = settings.showWeekday,
                     showDate = settings.showDate,
                     fontSize = clockFontSize,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Light,
-                    color = NightRed,
-                    secondaryColor = NightRedDim,
+                    color = color,
+                    secondaryColor = secondaryColor,
                 )
             }
         }
@@ -172,13 +218,15 @@ private fun StandardClock(
     period: String?,
     weekday: String,
     date: String,
+    alarmText: String?,
     showWeekday: Boolean,
     showDate: Boolean,
     fontSize: TextUnit,
     fontFamily: FontFamily,
     fontWeight: FontWeight,
-    color: androidx.compose.ui.graphics.Color,
-    secondaryColor: androidx.compose.ui.graphics.Color,
+    color: Color,
+    secondaryColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val metadata = buildList {
         if (showWeekday) add(weekday)
@@ -186,7 +234,7 @@ private fun StandardClock(
     }.joinToString("  ·  ")
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -210,6 +258,13 @@ private fun StandardClock(
                 maxLines = 1,
             )
         }
+        if (alarmText != null) {
+            Spacer(Modifier.height(if (metadata.isNotEmpty()) 6.dp else 8.dp))
+            NextAlarmIndicator(
+                alarmText = alarmText,
+                color = secondaryColor,
+            )
+        }
     }
 }
 
@@ -219,11 +274,13 @@ private fun DateFocusedClock(
     period: String?,
     weekday: String,
     date: String,
+    alarmText: String?,
     showWeekday: Boolean,
     showDate: Boolean,
     fontSize: TextUnit,
-    color: androidx.compose.ui.graphics.Color,
-    secondaryColor: androidx.compose.ui.graphics.Color,
+    color: Color,
+    secondaryColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     if (!showWeekday && !showDate) {
         StandardClock(
@@ -231,6 +288,7 @@ private fun DateFocusedClock(
             period = period,
             weekday = weekday,
             date = date,
+            alarmText = alarmText,
             showWeekday = false,
             showDate = false,
             fontSize = fontSize,
@@ -238,12 +296,13 @@ private fun DateFocusedClock(
             fontWeight = FontWeight.Light,
             color = color,
             secondaryColor = secondaryColor,
+            modifier = modifier,
         )
         return
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -281,7 +340,44 @@ private fun DateFocusedClock(
                     maxLines = 1,
                 )
             }
+            if (alarmText != null) {
+                Spacer(Modifier.height(10.dp))
+                NextAlarmIndicator(
+                    alarmText = alarmText,
+                    color = secondaryColor,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun NextAlarmIndicator(
+    alarmText: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(R.string.clock_next_alarm_description, alarmText)
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = description
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_alarm),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = alarmText,
+            color = color,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+        )
     }
 }
 
@@ -292,8 +388,8 @@ private fun TimeLine(
     fontSize: TextUnit,
     fontFamily: FontFamily,
     fontWeight: FontWeight,
-    color: androidx.compose.ui.graphics.Color,
-    secondaryColor: androidx.compose.ui.graphics.Color,
+    color: Color,
+    secondaryColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -335,7 +431,7 @@ private fun clockFontSize(
     widthRatio: Float,
 ): TextUnit {
     // The display clock ignores system font scaling so its geometry stays balanced across devices.
-    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
     val heightBoundSp = height.value * heightRatio / fontScale
     val widthBoundSp = width.value * widthRatio / widthEm / fontScale
     return minOf(heightBoundSp, widthBoundSp).sp

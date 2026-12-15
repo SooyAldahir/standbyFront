@@ -124,7 +124,7 @@ Todos los permisos declarados en `app/src/main/AndroidManifest.xml`:
 
 ### Funciones disponibles
 
-- **Reloj:** 5 estilos (*Minimalista*, *Números grandes*, *Elegante*, *Con fecha* y *Nocturno*), formato de 12/24 h o del sistema, fecha y día de la semana configurables, y 4 colores de acento aplicados únicamente al reloj. El estilo *Nocturno* tiñe toda la experiencia de rojo y reduce el brillo.
+- **Reloj:** 5 estilos (*Minimalista*, *Números grandes*, *Elegante*, *Con fecha* y *Nocturno*), formato de 12/24 h o del sistema, fecha, día de la semana e indicador discreto de la próxima alarma del sistema (solo si suena en las próximas 24 h) configurables, y 4 colores de acento aplicados únicamente al reloj. El estilo *Nocturno* —y el **modo nocturno automático** basado en el sensor de luz ambiental con histéresis y transición suave— tiñen toda la experiencia de rojo y reducen el brillo sin cambiar el estilo de reloj guardado.
 - **Protección de pantalla AMOLED:** fondo negro puro, *pixel shift* sutil (hasta 5 dp cada 3 min), opción de mantener pantalla encendida y temporizador de apagado automático (*Nunca*, *30 min*, *1 h*, *2 h*, reiniciado al tocar).
 - **Música:** muestra portada, título, artista, app reproductora, tiempos transcurrido/total y controles (*anterior*, *reproducir/pausar*, *siguiente*) según las acciones que exponga la sesión activa. Incluye fondo desenfocado derivado de la portada (compatible desde API 29) y una barra de progreso en forma de onda.
 - **Letras (opcional, LRCLIB):** desactivadas por defecto. Al activarlas, consulta `lrclib.net` (`/api/get` y respaldo `/api/search` a ±3 s, timeout de 5 s, caché LRU en memoria de 20 canciones). Soporta letras sincronizadas (LRC y enhanced LRC con marcas por palabra), letras planas e indicación de pista instrumental, con efecto karaoke y persistencia en memoria del modo letra al cambiar de canción.
@@ -143,7 +143,8 @@ Todos los permisos declarados en `app/src/main/AndroidManifest.xml`:
 - **Metadatos multimedia según el reproductor:** algunas apps o navegadores no exponen portada, duración o posición; la interfaz tolera campos ausentes.
 - **Notificaciones en Android 15+:** el sistema oculta automáticamente contenidos sensibles (como códigos OTP) a los listeners de notificaciones. Ocultar una notificación en Standby solo la retira de la vista de Standby, no de la barra del sistema.
 - **Orientación fija en pantallas grandes (Android 16+):** `StandbyActivity` fija `sensorLandscape`, pero Android 16+ ignora las orientaciones fijas en pantallas de ≥ 600 dp (tablets o plegables desplegados); en teléfonos como el S25 Ultra se sigue aplicando.
-- **Brillo mínimo en modo nocturno:** el nivel real de atenuación depende del panel y de las políticas del fabricante.
+- **Brillo mínimo y modo nocturno automático:** el nivel real de atenuación depende del panel y de las políticas del fabricante. El modo nocturno automático requiere que el dispositivo tenga sensor de luz ambiental (`Sensor.TYPE_LIGHT`); si no dispone de él, el ajuste queda deshabilitado.
+- **Próxima alarma:** depende de las alarmas publicadas por el reloj del sistema o apps compatibles mediante `AlarmManager.getNextAlarmClock()` y solo se muestra si está programada dentro de las próximas 24 horas.
 - **Clima:** no incluido en esta versión.
 
 ---

@@ -26,6 +26,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 
     fun setAutoActivation(value: Boolean) = launch { repository.setAutoActivation(value) }
+    fun setAutoNightMode(value: Boolean) = launch { repository.setAutoNightMode(value) }
     fun setKeepScreenOn(value: Boolean) = launch { repository.setKeepScreenOn(value) }
     fun setScreenOffDelay(value: ScreenOffDelay) = launch { repository.setScreenOffDelay(value) }
     fun setTimeFormat(value: TimeFormat) = launch { repository.setTimeFormat(value) }
@@ -33,6 +34,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setTheme(value: ThemeOption) = launch { repository.setTheme(value) }
     fun setShowDate(value: Boolean) = launch { repository.setShowDate(value) }
     fun setShowWeekday(value: Boolean) = launch { repository.setShowWeekday(value) }
+    fun setShowNextAlarm(value: Boolean) = launch { repository.setShowNextAlarm(value) }
     fun setShowCalendar(value: Boolean) = launch { repository.setShowCalendar(value) }
     fun setShowMusic(value: Boolean) = launch { repository.setShowMusic(value) }
     fun setLyricsEnabled(value: Boolean) = launch { repository.setLyricsEnabled(value) }

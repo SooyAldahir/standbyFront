@@ -25,6 +25,9 @@
 
     <string name="setting_auto_activation">Activación automática</string>
     <string name="setting_auto_activation_desc">Al cargar en horizontal (app abierta y salvapantallas)</string>
+    <string name="setting_auto_night_mode">Modo nocturno automático</string>
+    <string name="setting_auto_night_mode_desc">Usa el sensor de luz para cambiar a rojo en la oscuridad</string>
+    <string name="setting_auto_night_mode_unavailable">Sensor de luz no disponible en este dispositivo</string>
     <string name="setting_keep_screen_on">Mantener pantalla encendida</string>
     <string name="setting_screen_off_delay">Apagar pantalla tras</string>
     <string name="screen_off_never">Nunca</string>
@@ -41,6 +44,8 @@
     <string name="setting_time_format">Formato de hora</string>
     <string name="setting_show_date">Mostrar fecha</string>
     <string name="setting_show_weekday">Mostrar día de la semana</string>
+    <string name="setting_show_next_alarm">Mostrar próxima alarma</string>
+    <string name="setting_show_next_alarm_desc">Solo si suena en las próximas 24 horas</string>
     <string name="setting_show_music">Música</string>
     <string name="setting_lyrics_lrclib">Buscar letras con LRCLIB</string>
     <string name="setting_lyrics_privacy">Si lo activas, se envían título, artista, álbum y duración a lrclib.net.</string>
@@ -73,6 +78,8 @@
     <string name="standby_notifications_page">Notificaciones</string>
     <string name="clock_time_description">Hora actual: %1$s %2$s</string>
     <string name="clock_time_description_24">Hora actual: %1$s</string>
+    <string name="clock_alarm_tomorrow">mañana</string>
+    <string name="clock_next_alarm_description">Próxima alarma: %1$s</string>
 
     <string name="music_empty_title">Nada en reproducción</string>
     <string name="music_permission_required">Permite el acceso a notificaciones para mostrar y controlar música</string>

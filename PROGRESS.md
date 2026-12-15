@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** Sprint 6.1 (Preparación de la entrega) implementado en `sprint/6.1-release`; builds debug/release con R8, tests unitarios y lint verificados. Pendiente de ejecución de la matriz manual (5.1) y perfilado (5.2) en el S25 Ultra.
-**Siguiente paso:** ejecutar la matriz de pruebas manuales (`docs/TEST_MATRIX.md`) y el análisis de rendimiento (Fase 5.2) en el S25 Ultra.
+**Fase actual:** 7 — Sprint 7.1 implementado y verificado localmente (pendiente prueba en dispositivo). Fases 0–6 integradas en `main` (87422f8); release con R8 probado por el usuario en el S25 Ultra.
+**Siguiente paso:** probar el Sprint 7.1 en el S25 Ultra y esperar autorización antes del Sprint 7.2. Siguen pendientes la matriz manual (5.1) y el perfilado (5.2).
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -162,6 +162,36 @@ Cambios respecto al plan del `README.md`, con su motivo:
 - [x] Instrucciones de compilación, instalación (incluidos "ajustes restringidos" de Android 13+ / One UI), salvapantallas, tabla real de permisos, funciones disponibles y limitaciones conocidas en `README.md`
 - [x] Matriz de pruebas manuales (Fase 5.1) creada en `docs/TEST_MATRIX.md`
 - Verificación (2026-12-15): `assembleDebug` ✅ (36 MB) · `assembleRelease` ✅ con R8 (2,9 MB sin firmar) · sin avisos `w:` de Kotlin ni avisos de R8 · `testDebugUnitTest` ✅ 97/97 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes (eliminado `DataExtractionRules`)
+
+---
+
+### Fase 7 — Paridad con StandBy de iOS
+Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usuario el 2026-12-15 (impacto frente a esfuerzo). Cada sprint en su rama `sprint/7.x-*`.
+
+**Sprint 7.1 · Modo nocturno automático + próxima alarma** (D-019)
+- [x] Sensor de luz ambiental (`AmbientLightMonitor`, `Sensor.TYPE_LIGHT`, `SENSOR_DELAY_NORMAL`, `callbackFlow` con `awaitClose`) + evaluador puro `NightModeEvaluator` (<3 lux durante ≥5 s para entrar, >15 lux durante ≥3 s para salir, filtro exponencial continuo de 500 ms); activa la apariencia nocturna roja (con transición de 600 ms y brillo reducido) en `StandbyActivity` y `StandbyDreamService` sin cambiar el estilo guardado, escuchando solo con Standby visible; ajuste `autoNightMode` (por defecto `true`, deshabilitado si no hay sensor)
+- [x] Próxima alarma (`NextAlarmSource` con `AlarmManager.nextAlarmClock` + `ACTION_NEXT_ALARM_CLOCK_CHANGED` sin permisos nuevos) + dominio puro (`NextAlarm`, regla de 24 h y formato 12/24 h con "mañana"); indicador discreto con icono `ic_alarm` bajo la fecha en todos los estilos del reloj y ajuste `showNextAlarm` (por defecto `true`)
+- Verificación (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · sin avisos `w:` de Kotlin ni avisos de R8 · `testDebugUnitTest` ✅ 111/111 (14 nuevos: 9 `NightModeEvaluatorTest`, 5 `NextAlarmFormatterTest`, más cobertura de `autoNightMode` y `showNextAlarm` en `SettingsRepositoryTest`) · `lintDebug` ✅ 0 errores, 0 avisos nuevos (6 avisos preexistentes de manifest/dependencias)
+- [ ] **Pendiente:** prueba en el S25 Ultra
+- Aceptación: en una habitación oscura cambia a rojo en pocos segundos sin parpadeos y vuelve al encender la luz; la alarma programada aparece y se actualiza al cambiarla.
+
+**Sprint 7.2 · Página de widgets (dos pilas)**
+- [ ] Página nueva con dos pilas lado a lado, cada una con desplazamiento vertical y rotación automática opcional
+- [ ] Widgets propios: reloj pequeño, calendario, clima (Open-Meteo, sin clave), batería, próxima alarma
+
+**Sprint 7.3 · Relojes solar y flotante + color deslizando hacia arriba**
+- [ ] Estilo "Solar" (degradado según la posición del sol) y "Flotante" (números grandes redondeados)
+- [ ] Deslizar hacia arriba sobre el reloj para cambiar el color, como en iOS
+
+**Sprint 7.4 · Vista de fotos**
+- [ ] Fotos destacadas o de un álbum elegido, con transición suave y la hora superpuesta (permiso de fotos a demanda)
+
+**Sprint 7.5 · Actividades en curso**
+- [ ] Temporizadores, cronómetros, navegación y pedidos en curso a pantalla completa, a partir de sus notificaciones fijas
+
+**Sprint 7.6 · Apagado nocturno + widgets de otras apps**
+- [ ] Apagar la pantalla con la habitación a oscuras y encenderla con el movimiento
+- [ ] `AppWidgetHost` para mostrar widgets de otras apps en las pilas
 
 ---
 

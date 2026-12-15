@@ -46,7 +46,10 @@ class SettingsRepositoryTest {
     @Test
     fun emptyStore_returnsDefaults() = runTest {
         withStore { store ->
-            assertEquals(UserSettings(), SettingsRepository(store).settings.first())
+            val settings = SettingsRepository(store).settings.first()
+            assertEquals(UserSettings(), settings)
+            assertEquals(true, settings.autoNightMode)
+            assertEquals(true, settings.showNextAlarm)
         }
     }
 
@@ -55,6 +58,7 @@ class SettingsRepositoryTest {
         withStore { store ->
             val repo = SettingsRepository(store)
             repo.setAutoActivation(false)
+            repo.setAutoNightMode(false)
             repo.setKeepScreenOn(false)
             repo.setScreenOffDelay(ScreenOffDelay.Hours2)
             repo.setTimeFormat(TimeFormat.H24)
@@ -62,6 +66,7 @@ class SettingsRepositoryTest {
             repo.setTheme(ThemeOption.Amber)
             repo.setShowDate(false)
             repo.setShowWeekday(false)
+            repo.setShowNextAlarm(false)
             repo.setShowCalendar(true)
             repo.setShowMusic(true)
             repo.setLyricsEnabled(true)
@@ -73,6 +78,7 @@ class SettingsRepositoryTest {
         assertEquals(
             UserSettings(
                 autoActivation = false,
+                autoNightMode = false,
                 keepScreenOn = false,
                 screenOffDelay = ScreenOffDelay.Hours2,
                 timeFormat = TimeFormat.H24,
@@ -80,6 +86,7 @@ class SettingsRepositoryTest {
                 theme = ThemeOption.Amber,
                 showDate = false,
                 showWeekday = false,
+                showNextAlarm = false,
                 showCalendar = true,
                 showMusic = true,
                 lyricsEnabled = true,
@@ -93,8 +100,10 @@ class SettingsRepositoryTest {
     fun reset_restoresDefaults() = runTest {
         withStore { store ->
             val repo = SettingsRepository(store)
+            repo.setAutoNightMode(false)
             repo.setKeepScreenOn(false)
             repo.setClockStyle(ClockStyle.Elegant)
+            repo.setShowNextAlarm(false)
             repo.setLyricsEnabled(true)
             repo.reset()
             assertEquals(UserSettings(), repo.settings.first())

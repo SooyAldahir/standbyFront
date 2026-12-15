@@ -115,6 +115,8 @@ private fun DreamContent(
     onOpenNotificationSettings: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
+    val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
     val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
     val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
@@ -123,16 +125,20 @@ private fun DreamContent(
         initialValue = StandbyConditionUpdate(StandbyCondition.Inactive, isInitial = true),
     )
     val activeSettings = settings ?: UserSettings()
+    val isNightMode = activeSettings.clockStyle == ClockStyle.Night || autoNightModeActive
     val configuration = LocalConfiguration.current
     val isPortraitWindow = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val isLandscapeWindow = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val showFullExperience = settings?.autoActivation == true && update.condition.isActive &&
         (isPortraitWindow || isLandscapeWindow)
 
-    StandbyTheme(activeSettings) {
+    StandbyTheme(
+        settings = activeSettings,
+        autoNightModeActive = autoNightModeActive,
+    ) {
         SideEffect {
             onScreenPolicyChanged(
-                activeSettings.clockStyle == ClockStyle.Night,
+                isNightMode,
                 activeSettings.keepScreenOn,
             )
         }
@@ -153,6 +159,7 @@ private fun DreamContent(
                             musicUiState = musicUiState,
                             calendarUiState = calendarUiState,
                             notificationsUiState = notificationsUiState,
+                            nextAlarm = nextAlarm,
                             musicCallbacks = MusicControlCallbacks(
                                 onPrevious = viewModel::skipToPrevious,
                                 onPlayPause = viewModel::playPause,
@@ -181,7 +188,11 @@ private fun DreamContent(
                         screenContent()
                     }
                 } else {
-                    ClockView(settings = activeSettings, isVisible = true)
+                    ClockView(
+                        settings = activeSettings,
+                        isVisible = true,
+                        nextAlarm = nextAlarm,
+                    )
                 }
             }
         }

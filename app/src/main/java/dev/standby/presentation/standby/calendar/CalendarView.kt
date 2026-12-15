@@ -1,5 +1,7 @@
 package dev.standby.presentation.standby.calendar
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +33,9 @@ import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.presentation.standby.rememberCurrentDateTime
 import dev.standby.presentation.standby.clock.formatMonthYear
 import dev.standby.presentation.standby.clock.formatWeekday
-import dev.standby.presentation.theme.TextSecondary
+import dev.standby.presentation.theme.LocalStandbyNightMode
+import dev.standby.presentation.theme.NIGHT_MODE_TRANSITION_MS
+import dev.standby.presentation.theme.NightRed
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -99,16 +104,17 @@ fun CalendarView(
 
 @Composable
 private fun TodayBlock(today: LocalDate, locale: Locale, modifier: Modifier = Modifier) {
+    val secondaryColor = MaterialTheme.colorScheme.secondary
     Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.calendar_today),
-            color = TextSecondary,
+            color = secondaryColor,
             style = MaterialTheme.typography.labelLarge,
         )
         Text(
             modifier = Modifier.padding(top = 5.dp),
             text = formatWeekday(today, locale),
-            color = TextSecondary,
+            color = secondaryColor,
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -123,7 +129,7 @@ private fun TodayBlock(today: LocalDate, locale: Locale, modifier: Modifier = Mo
         Text(
             modifier = Modifier.padding(top = 2.dp),
             text = formatMonthYear(today, locale),
-            color = TextSecondary,
+            color = secondaryColor,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -133,7 +139,13 @@ private fun TodayBlock(today: LocalDate, locale: Locale, modifier: Modifier = Mo
 
 @Composable
 private fun EventRow(event: CalendarEvent, highlighted: Boolean, today: LocalDate, locale: Locale) {
-    val eventColor = event.colorArgb?.let { Color(it) } ?: TextSecondary
+    val isNightMode = LocalStandbyNightMode.current
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val eventColor by animateColorAsState(
+        targetValue = if (isNightMode) NightRed else (event.colorArgb?.let { Color(it) } ?: secondaryColor),
+        animationSpec = tween(durationMillis = NIGHT_MODE_TRANSITION_MS),
+        label = "calendarEventColor",
+    )
     val eventStart = event.start.atZone(ZoneId.systemDefault())
     val eventDate = eventStart.toLocalDate()
     val eventTime = if (event.allDay) {
@@ -150,7 +162,7 @@ private fun EventRow(event: CalendarEvent, highlighted: Boolean, today: LocalDat
     Column {
         Text(
             text = datePrefix + eventTime,
-            color = if (highlighted) MaterialTheme.colorScheme.primary else TextSecondary,
+            color = if (highlighted) MaterialTheme.colorScheme.primary else secondaryColor,
             style = if (highlighted) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
             maxLines = 1,
         )
@@ -166,7 +178,7 @@ private fun EventRow(event: CalendarEvent, highlighted: Boolean, today: LocalDat
             Spacer(Modifier.width(11.dp))
             Text(
                 text = event.title,
-                color = if (highlighted) MaterialTheme.colorScheme.primary else TextSecondary,
+                color = if (highlighted) MaterialTheme.colorScheme.primary else secondaryColor,
                 style = if (highlighted) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -180,7 +192,7 @@ private fun EmptyCalendarView(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
             text = stringResource(R.string.calendar_empty_title),
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.titleMedium,
         )
     }
@@ -209,7 +221,7 @@ private fun CalendarPermissionRequiredView(
     ) {
         Text(
             text = stringResource(message),
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.titleMedium,
         )
         TextButton(onClick = onRequestCalendarPermission, modifier = Modifier.padding(top = 4.dp)) {

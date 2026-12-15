@@ -47,6 +47,7 @@ import dev.standby.presentation.theme.StandbyTheme
 data class SettingsActions(
     val onStartStandby: () -> Unit = {},
     val onAutoActivation: (Boolean) -> Unit = {},
+    val onAutoNightMode: (Boolean) -> Unit = {},
     val onNotificationsPermission: () -> Unit = {},
     val onOpenNotificationListenerSettings: () -> Unit = {},
     val onFullScreenIntentPermission: () -> Unit = {},
@@ -58,6 +59,7 @@ data class SettingsActions(
     val onTheme: (ThemeOption) -> Unit = {},
     val onShowDate: (Boolean) -> Unit = {},
     val onShowWeekday: (Boolean) -> Unit = {},
+    val onShowNextAlarm: (Boolean) -> Unit = {},
     val onShowCalendar: (Boolean) -> Unit = {},
     val onOpenCalendarPermission: () -> Unit = {},
     val onShowMusic: (Boolean) -> Unit = {},
@@ -77,17 +79,19 @@ fun SettingsScreen(
     notificationListenerAccessGranted: Boolean = false,
     fullScreenIntentAllowed: Boolean = true,
     calendarPermissionStatus: CalendarPermissionStatus = CalendarPermissionStatus.Denied,
+    lightSensorAvailable: Boolean = true,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (settings != null) {
             SettingsContent(
-                settings,
-                actions,
-                screenSaverStatus,
-                notificationsAllowed,
-                notificationListenerAccessGranted,
-                fullScreenIntentAllowed,
-                calendarPermissionStatus,
+                settings = settings,
+                actions = actions,
+                screenSaverStatus = screenSaverStatus,
+                notificationsAllowed = notificationsAllowed,
+                notificationListenerAccessGranted = notificationListenerAccessGranted,
+                fullScreenIntentAllowed = fullScreenIntentAllowed,
+                calendarPermissionStatus = calendarPermissionStatus,
+                lightSensorAvailable = lightSensorAvailable,
             )
         }
     }
@@ -102,6 +106,7 @@ private fun SettingsContent(
     notificationListenerAccessGranted: Boolean,
     fullScreenIntentAllowed: Boolean,
     calendarPermissionStatus: CalendarPermissionStatus,
+    lightSensorAvailable: Boolean,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -163,6 +168,20 @@ private fun SettingsContent(
                         onClick = actions.onFullScreenIntentPermission,
                     )
                 }
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_auto_night_mode),
+                    subtitle = stringResource(
+                        if (lightSensorAvailable) {
+                            R.string.setting_auto_night_mode_desc
+                        } else {
+                            R.string.setting_auto_night_mode_unavailable
+                        },
+                    ),
+                    checked = lightSensorAvailable && settings.autoNightMode,
+                    enabled = lightSensorAvailable,
+                    onCheckedChange = actions.onAutoNightMode,
+                )
                 RowDivider()
                 SwitchRow(
                     title = stringResource(R.string.setting_keep_screen_on),
@@ -245,6 +264,13 @@ private fun SettingsContent(
                     title = stringResource(R.string.setting_show_weekday),
                     checked = settings.showWeekday,
                     onCheckedChange = actions.onShowWeekday,
+                )
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_next_alarm),
+                    subtitle = stringResource(R.string.setting_show_next_alarm_desc),
+                    checked = settings.showNextAlarm,
+                    onCheckedChange = actions.onShowNextAlarm,
                 )
             }
         }

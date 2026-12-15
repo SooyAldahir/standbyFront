@@ -15,10 +15,15 @@ import dev.standby.data.media.MediaRepository
 import dev.standby.data.media.MediaRepositoryState
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.settings.SettingsRepository
+import dev.standby.domain.NightModeEvaluator
+import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.LyricsTrack
 import dev.standby.domain.model.MediaInfo
+import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.UserSettings
 import dev.standby.platform.calendar.CalendarPermissionState
+import dev.standby.platform.device.AmbientLightMonitor
+import dev.standby.platform.device.NextAlarmSource
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
 import dev.standby.presentation.standby.calendar.CalendarUiState
@@ -51,12 +56,47 @@ class StandbyViewModel(
     private val lyricsRepository: LyricsRepository,
     private val calendarRepository: CalendarRepository,
     private val calendarPermissionState: CalendarPermissionState,
+    private val ambientLightMonitor: AmbientLightMonitor,
+    private val nextAlarmSource: NextAlarmSource,
+    private val nightModeEvaluator: NightModeEvaluator = NightModeEvaluator(),
 ) : ViewModel() {
 
     private val blurredArtworkCache = BlurredArtworkCache()
 
     val settings: StateFlow<UserSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val autoNightModeActive: StateFlow<Boolean> = settings
+        .filterNotNull()
+        .map { current -> current.autoNightMode && current.clockStyle != ClockStyle.Night }
+        .distinctUntilChanged()
+        .flatMapLatest { shouldMonitor ->
+            if (shouldMonitor) {
+                nightModeEvaluator.evaluate(ambientLightMonitor.observeLight())
+            } else {
+                flowOf(false)
+            }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+            initialValue = false,
+        )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val nextAlarm: StateFlow<NextAlarm?> = settings
+        .filterNotNull()
+        .map { current -> current.showNextAlarm }
+        .distinctUntilChanged()
+        .flatMapLatest { enabled ->
+            if (enabled) nextAlarmSource.observeNextAlarm() else flowOf(null)
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+            initialValue = null,
+        )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val mediaState: StateFlow<MediaRepositoryState> = settings
@@ -271,6 +311,8 @@ class StandbyViewModel(
                     lyricsRepository = app.container.lyricsRepository,
                     calendarRepository = app.container.calendarRepository,
                     calendarPermissionState = app.container.calendarPermissionState,
+                    ambientLightMonitor = app.container.ambientLightMonitor,
+                    nextAlarmSource = app.container.nextAlarmSource,
                 )
             }
         }

@@ -3,6 +3,7 @@ package dev.standby.presentation.standby.music
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -101,6 +103,7 @@ import dev.standby.domain.model.UserSettings
 import dev.standby.domain.resolveLineEndMs
 import dev.standby.presentation.theme.Black
 import dev.standby.presentation.theme.LocalStandbyNightMode
+import dev.standby.presentation.theme.NIGHT_MODE_TRANSITION_MS
 import dev.standby.presentation.theme.NightRed
 import dev.standby.presentation.theme.NightRedDim
 import dev.standby.presentation.theme.StandbyTheme
@@ -136,7 +139,12 @@ fun MusicView(
     }
 
     val isNightMode = LocalStandbyNightMode.current
-    val palette = remember(isNightMode) { musicPalette(isNightMode) }
+    val nightFraction by animateFloatAsState(
+        targetValue = if (isNightMode) 1f else 0f,
+        animationSpec = tween(durationMillis = NIGHT_MODE_TRANSITION_MS),
+        label = "musicNightPalette",
+    )
+    val palette = remember(nightFraction) { interpolateMusicPalette(nightFraction) }
     val mediaInfo = state.mediaInfo
     val elapsedRealtime by produceState(
         initialValue = SystemClock.elapsedRealtime(),
@@ -225,7 +233,7 @@ private fun BlurredMusicBackground(
     Crossfade(
         targetState = blurredArtwork,
         modifier = modifier,
-        animationSpec = tween(durationMillis = 520),
+        animationSpec = tween(durationMillis = NIGHT_MODE_TRANSITION_MS),
         label = "musicBackground",
     ) { bitmap ->
         if (bitmap == null) {
@@ -1252,33 +1260,53 @@ private data class MusicPalette(
     val placeholderSurface: Color,
 )
 
-private fun musicPalette(isNightMode: Boolean): MusicPalette = if (isNightMode) {
-    MusicPalette(
-        primary = NightRed,
-        secondary = NightRed.copy(alpha = 0.68f),
-        tertiary = NightRed.copy(alpha = 0.50f),
-        pendingLyric = NightRed.copy(alpha = KARAOKE_PENDING_ALPHA),
-        sungLyric = NightRed.copy(alpha = 0.72f),
-        glow = NightRed,
-        waveformPlayed = NightRed,
-        waveformPending = NightRed.copy(alpha = 0.28f),
-        controlSurface = NightRed.copy(alpha = 0.18f),
-        disabledControl = NightRed.copy(alpha = 0.28f),
-        placeholderSurface = NightRedDim.copy(alpha = 0.30f),
-    )
-} else {
-    MusicPalette(
-        primary = TextPrimary,
-        secondary = TextSecondary,
-        tertiary = TextPrimary.copy(alpha = 0.56f),
-        pendingLyric = TextPrimary.copy(alpha = KARAOKE_PENDING_ALPHA),
-        sungLyric = TextPrimary.copy(alpha = 0.72f),
-        glow = Color.White,
-        waveformPlayed = TextPrimary,
-        waveformPending = TextPrimary.copy(alpha = 0.28f),
-        controlSurface = Color.White.copy(alpha = 0.16f),
-        disabledControl = TextPrimary.copy(alpha = 0.28f),
-        placeholderSurface = Surface1,
+private val DayMusicPalette = MusicPalette(
+    primary = TextPrimary,
+    secondary = TextSecondary,
+    tertiary = TextPrimary.copy(alpha = 0.56f),
+    pendingLyric = TextPrimary.copy(alpha = KARAOKE_PENDING_ALPHA),
+    sungLyric = TextPrimary.copy(alpha = 0.72f),
+    glow = Color.White,
+    waveformPlayed = TextPrimary,
+    waveformPending = TextPrimary.copy(alpha = 0.28f),
+    controlSurface = Color.White.copy(alpha = 0.16f),
+    disabledControl = TextPrimary.copy(alpha = 0.28f),
+    placeholderSurface = Surface1,
+)
+
+private val NightMusicPalette = MusicPalette(
+    primary = NightRed,
+    secondary = NightRed.copy(alpha = 0.68f),
+    tertiary = NightRed.copy(alpha = 0.50f),
+    pendingLyric = NightRed.copy(alpha = KARAOKE_PENDING_ALPHA),
+    sungLyric = NightRed.copy(alpha = 0.72f),
+    glow = NightRed,
+    waveformPlayed = NightRed,
+    waveformPending = NightRed.copy(alpha = 0.28f),
+    controlSurface = NightRed.copy(alpha = 0.18f),
+    disabledControl = NightRed.copy(alpha = 0.28f),
+    placeholderSurface = NightRedDim.copy(alpha = 0.30f),
+)
+
+private fun interpolateMusicPalette(nightFraction: Float): MusicPalette = when {
+    nightFraction <= 0f -> DayMusicPalette
+    nightFraction >= 1f -> NightMusicPalette
+    else -> MusicPalette(
+        primary = lerp(DayMusicPalette.primary, NightMusicPalette.primary, nightFraction),
+        secondary = lerp(DayMusicPalette.secondary, NightMusicPalette.secondary, nightFraction),
+        tertiary = lerp(DayMusicPalette.tertiary, NightMusicPalette.tertiary, nightFraction),
+        pendingLyric = lerp(DayMusicPalette.pendingLyric, NightMusicPalette.pendingLyric, nightFraction),
+        sungLyric = lerp(DayMusicPalette.sungLyric, NightMusicPalette.sungLyric, nightFraction),
+        glow = lerp(DayMusicPalette.glow, NightMusicPalette.glow, nightFraction),
+        waveformPlayed = lerp(DayMusicPalette.waveformPlayed, NightMusicPalette.waveformPlayed, nightFraction),
+        waveformPending = lerp(DayMusicPalette.waveformPending, NightMusicPalette.waveformPending, nightFraction),
+        controlSurface = lerp(DayMusicPalette.controlSurface, NightMusicPalette.controlSurface, nightFraction),
+        disabledControl = lerp(DayMusicPalette.disabledControl, NightMusicPalette.disabledControl, nightFraction),
+        placeholderSurface = lerp(
+            DayMusicPalette.placeholderSurface,
+            NightMusicPalette.placeholderSurface,
+            nightFraction,
+        ),
     )
 }
 

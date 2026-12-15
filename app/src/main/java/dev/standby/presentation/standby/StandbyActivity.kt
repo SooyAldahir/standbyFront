@@ -45,6 +45,7 @@ class StandbyActivity : ComponentActivity() {
     }
 
     private var latestSettings: UserSettings? = null
+    private var latestAutoNightModeActive = false
     private var screenOffExpired by mutableStateOf(false)
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -71,6 +72,12 @@ class StandbyActivity : ComponentActivity() {
                         applyWindowSettings()
                     }
                 }
+                launch {
+                    viewModel.autoNightModeActive.collect { isAutoNight ->
+                        latestAutoNightModeActive = isAutoNight
+                        applyWindowSettings()
+                    }
+                }
                 if (openedAutomatically) {
                     launch {
                         conditionMonitor.observeUpdates().collect { update ->
@@ -86,11 +93,16 @@ class StandbyActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
+            val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
             val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
             val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
             val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
             val activeSettings = settings ?: UserSettings()
-            StandbyTheme(activeSettings) {
+            StandbyTheme(
+                settings = activeSettings,
+                autoNightModeActive = autoNightModeActive,
+            ) {
                 StandbyHostSurface(
                     screenOffDelay = activeSettings.screenOffDelay,
                     timerEnabled = !screenOffExpired,
@@ -110,6 +122,7 @@ class StandbyActivity : ComponentActivity() {
                         musicUiState = musicUiState,
                         calendarUiState = calendarUiState,
                         notificationsUiState = notificationsUiState,
+                        nextAlarm = nextAlarm,
                         musicCallbacks = MusicControlCallbacks(
                             onPrevious = viewModel::skipToPrevious,
                             onPlayPause = viewModel::playPause,
@@ -160,7 +173,8 @@ class StandbyActivity : ComponentActivity() {
         }
 
         val attributes = window.attributes
-        attributes.screenBrightness = if (settings.clockStyle == ClockStyle.Night) {
+        val isNightMode = settings.clockStyle == ClockStyle.Night || latestAutoNightModeActive
+        attributes.screenBrightness = if (isNightMode) {
             NIGHT_SCREEN_BRIGHTNESS
         } else {
             WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE

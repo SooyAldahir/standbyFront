@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.standby.R
+import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.UserSettings
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.calendar.CalendarView
@@ -56,6 +57,8 @@ fun StandbyScreen(
     musicUiState: MusicUiState,
     calendarUiState: CalendarUiState,
     notificationsUiState: NotificationsUiState,
+    modifier: Modifier = Modifier,
+    nextAlarm: NextAlarm? = null,
     musicCallbacks: MusicControlCallbacks = MusicControlCallbacks(),
     onRequestCalendarPermission: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
@@ -65,7 +68,7 @@ fun StandbyScreen(
     var indicatorRequest by remember { mutableIntStateOf(0) }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(Black)
             .pointerInput(Unit) {
@@ -117,6 +120,7 @@ fun StandbyScreen(
                         StandbyPage.Clock -> ClockView(
                             settings = settings,
                             isVisible = pagerState.currentPage == pageIndex,
+                            nextAlarm = nextAlarm,
                         )
 
                         StandbyPage.Music -> MusicView(
@@ -169,7 +173,9 @@ fun StandbyScreen(
                                     .size(if (index == pagerState.currentPage) 6.dp else 5.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        Color.White.copy(alpha = if (index == pagerState.currentPage) 0.4f else 0.19f),
+                                        MaterialTheme.colorScheme.primary.copy(
+                                            alpha = if (index == pagerState.currentPage) 0.4f else 0.19f,
+                                        ),
                                     ),
                             )
                         }

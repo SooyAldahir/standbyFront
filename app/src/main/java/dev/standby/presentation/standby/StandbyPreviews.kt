@@ -3,6 +3,7 @@ package dev.standby.presentation.standby
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.UserSettings
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.calendar.CalendarView
@@ -15,16 +16,28 @@ import dev.standby.presentation.standby.notifications.NotificationsView
 import dev.standby.presentation.standby.sample.SampleModuleData
 import dev.standby.presentation.theme.StandbyTheme
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 private val previewTime = LocalDateTime.of(2026, 11, 22, 21, 8)
+private val previewTomorrowAlarm = NextAlarm(
+    triggerAtMillis = LocalDateTime.of(2026, 11, 23, 7, 0)
+        .atZone(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli(),
+)
 
 @Composable
-private fun ClockPreview(style: ClockStyle) {
+private fun ClockPreview(
+    style: ClockStyle,
+    nextAlarm: NextAlarm? = null,
+    autoNightModeActive: Boolean = false,
+) {
     val settings = UserSettings(clockStyle = style)
-    StandbyTheme(settings) {
+    StandbyTheme(settings, autoNightModeActive = autoNightModeActive) {
         ClockView(
             settings = settings,
             isVisible = false,
+            nextAlarm = nextAlarm,
             nowOverride = previewTime,
         )
     }
@@ -69,6 +82,28 @@ private fun NightClockLandscapePreview() = ClockPreview(ClockStyle.Night)
 @Preview(name = "Night · 16:9", widthDp = 800, heightDp = 450)
 @Composable
 private fun NightClockWidePreview() = ClockPreview(ClockStyle.Night)
+
+@Preview(name = "Reloj con alarma · 19.5:9", widthDp = 891, heightDp = 411)
+@Composable
+private fun ClockWithAlarmLandscapePreview() = ClockPreview(
+    style = ClockStyle.Minimal,
+    nextAlarm = previewTomorrowAlarm,
+)
+
+@Preview(name = "Reloj con alarma · nocturno automático", widthDp = 891, heightDp = 411)
+@Composable
+private fun ClockWithAlarmAutoNightPreview() = ClockPreview(
+    style = ClockStyle.Bold,
+    nextAlarm = previewTomorrowAlarm,
+    autoNightModeActive = true,
+)
+
+@Preview(name = "Reloj con alarma · estilo Night", widthDp = 891, heightDp = 411)
+@Composable
+private fun ClockWithAlarmNightStylePreview() = ClockPreview(
+    style = ClockStyle.Night,
+    nextAlarm = previewTomorrowAlarm,
+)
 
 @Preview(name = "Standby · 19.5:9", widthDp = 891, heightDp = 411)
 @Composable
