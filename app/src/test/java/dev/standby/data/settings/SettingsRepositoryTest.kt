@@ -6,10 +6,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.DEFAULT_LEFT_WIDGET_STACK
+import dev.standby.domain.model.DEFAULT_RIGHT_WIDGET_STACK
+import dev.standby.domain.model.SavedWeatherLocation
 import dev.standby.domain.model.ScreenOffDelay
+import dev.standby.domain.model.TemperatureUnit
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
+import dev.standby.domain.model.WidgetType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -18,6 +23,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -50,6 +56,15 @@ class SettingsRepositoryTest {
             assertEquals(UserSettings(), settings)
             assertEquals(true, settings.autoNightMode)
             assertEquals(true, settings.showNextAlarm)
+            assertEquals(true, settings.showWidgets)
+            assertEquals(false, settings.widgetAutoRotate)
+            assertEquals(false, settings.widgetAnalogShowSeconds)
+            assertEquals(DEFAULT_LEFT_WIDGET_STACK, settings.leftWidgetStack)
+            assertEquals(DEFAULT_RIGHT_WIDGET_STACK, settings.rightWidgetStack)
+            assertEquals(false, settings.weatherEnabled)
+            assertEquals(TemperatureUnit.Celsius, settings.weatherUnit)
+            assertEquals(false, settings.weatherUseApproximateLocation)
+            assertNull(settings.weatherLocation)
         }
     }
 
@@ -67,6 +82,15 @@ class SettingsRepositoryTest {
             repo.setShowDate(false)
             repo.setShowWeekday(false)
             repo.setShowNextAlarm(false)
+            repo.setShowWidgets(false)
+            repo.setWidgetAutoRotate(true)
+            repo.setWidgetAnalogShowSeconds(true)
+            repo.setLeftWidgetStack(listOf(WidgetType.Battery, WidgetType.Clock))
+            repo.setRightWidgetStack(emptyList())
+            repo.setWeatherEnabled(true)
+            repo.setWeatherUnit(TemperatureUnit.Fahrenheit)
+            repo.setWeatherUseApproximateLocation(true)
+            repo.setWeatherLocation(SavedWeatherLocation("Madrid", 40.41678, -3.70379))
             repo.setShowCalendar(true)
             repo.setShowMusic(true)
             repo.setLyricsEnabled(true)
@@ -87,6 +111,15 @@ class SettingsRepositoryTest {
                 showDate = false,
                 showWeekday = false,
                 showNextAlarm = false,
+                showWidgets = false,
+                widgetAutoRotate = true,
+                widgetAnalogShowSeconds = true,
+                leftWidgetStack = listOf(WidgetType.Battery, WidgetType.Clock),
+                rightWidgetStack = emptyList(),
+                weatherEnabled = true,
+                weatherUnit = TemperatureUnit.Fahrenheit,
+                weatherUseApproximateLocation = true,
+                weatherLocation = SavedWeatherLocation("Madrid", 40.42, -3.7),
                 showCalendar = true,
                 showMusic = true,
                 lyricsEnabled = true,
@@ -104,6 +137,15 @@ class SettingsRepositoryTest {
             repo.setKeepScreenOn(false)
             repo.setClockStyle(ClockStyle.Elegant)
             repo.setShowNextAlarm(false)
+            repo.setShowWidgets(false)
+            repo.setWidgetAutoRotate(true)
+            repo.setWidgetAnalogShowSeconds(true)
+            repo.setLeftWidgetStack(listOf(WidgetType.Weather))
+            repo.setRightWidgetStack(emptyList())
+            repo.setWeatherEnabled(true)
+            repo.setWeatherUnit(TemperatureUnit.Fahrenheit)
+            repo.setWeatherUseApproximateLocation(true)
+            repo.setWeatherLocation(SavedWeatherLocation("Bogotá", 4.71, -74.07))
             repo.setLyricsEnabled(true)
             repo.reset()
             assertEquals(UserSettings(), repo.settings.first())
@@ -111,15 +153,21 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun unknownEnumName_fallsBackToDefault() = runTest {
+    fun unknownEnumNamesAndStackEntries_fallBackGracefully() = runTest {
         withStore { store ->
             store.edit {
                 it[stringPreferencesKey("clock_style")] = "RemovedStyle"
                 it[stringPreferencesKey("screen_off_delay")] = "RemovedDelay"
+                it[stringPreferencesKey("weather_unit")] = "Kelvin"
+                it[stringPreferencesKey("left_widget_stack")] = "Clock,UnknownWidget,Clock,Battery"
+                it[stringPreferencesKey("right_widget_stack")] = "DoesNotExist"
             }
             val settings = SettingsRepository(store).settings.first()
             assertEquals(UserSettings().clockStyle, settings.clockStyle)
             assertEquals(UserSettings().screenOffDelay, settings.screenOffDelay)
+            assertEquals(TemperatureUnit.Celsius, settings.weatherUnit)
+            assertEquals(listOf(WidgetType.Clock, WidgetType.Battery), settings.leftWidgetStack)
+            assertEquals(emptyList<WidgetType>(), settings.rightWidgetStack)
         }
     }
 }

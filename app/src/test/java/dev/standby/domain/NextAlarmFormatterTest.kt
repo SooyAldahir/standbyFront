@@ -85,4 +85,21 @@ class NextAlarmFormatterTest {
                 ?.replace('\u00a0', ' '),
         )
     }
+
+    @Test
+    fun formatNextAlarmParts_separatesTimePeriodAndRelativeDay() {
+        val now = epochMillis(2026, 12, 15, 21, 0)
+        val todayAlarm = NextAlarm(epochMillis(2026, 12, 15, 23, 30))
+        val tomorrowAlarm = NextAlarm(epochMillis(2026, 12, 16, 7, 15))
+        val farAlarm = NextAlarm(now + NEXT_ALARM_WINDOW_MILLIS + 1L)
+
+        assertNull(formatNextAlarmParts(null, now, use24Hour = true, utc, spanish))
+        assertNull(formatNextAlarmParts(farAlarm, now, use24Hour = true, utc, spanish))
+
+        val today24 = formatNextAlarmParts(todayAlarm, now, use24Hour = true, utc, spanish)
+        assertEquals(FormattedNextAlarmParts("23:30", null, NextAlarmDay.Today), today24)
+
+        val tomorrow12 = formatNextAlarmParts(tomorrowAlarm, now, use24Hour = false, utc, Locale.US)
+        assertEquals(FormattedNextAlarmParts("7:15", "AM", NextAlarmDay.Tomorrow), tomorrow12)
+    }
 }

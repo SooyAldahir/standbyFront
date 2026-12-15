@@ -20,11 +20,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +37,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.standby.R
+import dev.standby.domain.model.BatteryStatus
 import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.UserSettings
+import dev.standby.domain.model.WidgetType
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.calendar.CalendarView
 import dev.standby.presentation.standby.clock.ClockView
@@ -46,6 +53,8 @@ import dev.standby.presentation.standby.music.MusicUiState
 import dev.standby.presentation.standby.music.MusicView
 import dev.standby.presentation.standby.notifications.NotificationsUiState
 import dev.standby.presentation.standby.notifications.NotificationsView
+import dev.standby.presentation.standby.widgets.WeatherUiState
+import dev.standby.presentation.standby.widgets.WidgetsView
 import dev.standby.presentation.theme.Black
 import kotlinx.coroutines.delay
 
@@ -59,11 +68,16 @@ fun StandbyScreen(
     notificationsUiState: NotificationsUiState,
     modifier: Modifier = Modifier,
     nextAlarm: NextAlarm? = null,
+    batteryStatus: BatteryStatus? = null,
+    weatherUiState: WeatherUiState = WeatherUiState.Disabled,
     musicCallbacks: MusicControlCallbacks = MusicControlCallbacks(),
     onRequestCalendarPermission: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onHideNotification: (String) -> Unit = {},
     onMusicPageVisibilityChanged: (Boolean) -> Unit = {},
+    onCalendarPageVisibilityChanged: (Boolean) -> Unit = {},
+    onWidgetsVisibilityChanged: (Boolean, Set<WidgetType>) -> Unit = { _, _ -> },
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
 
@@ -85,7 +99,32 @@ fun StandbyScreen(
     ) {
         if (settings != null) {
             val pages = remember(settings) { visiblePages(settings) }
-            val pagerState = rememberPagerState(pageCount = { pages.size })
+            val pagerState = rememberPagerState(
+                initialPage = initialPageIndex(pages),
+                pageCount = { pages.size },
+            )
+            val lifecycleOwner = LocalLifecycleOwner.current
+            val currentOnCalendarVisibility by rememberUpdatedState(onCalendarPageVisibilityChanged)
+            val currentPage = pages.getOrNull(pagerState.currentPage)
+            val targetPage = pages.getOrNull(pagerState.targetPage)
+            val isCalendarPageVisible = currentPage == StandbyPage.Calendar || targetPage == StandbyPage.Calendar
+
+            DisposableEffect(isCalendarPageVisible, lifecycleOwner) {
+                fun reportCalendarVisibility() {
+                    currentOnCalendarVisibility(
+                        isCalendarPageVisible &&
+                            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+                    )
+                }
+                val observer = LifecycleEventObserver { _, _ -> reportCalendarVisibility() }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                reportCalendarVisibility()
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    currentOnCalendarVisibility(false)
+                }
+            }
+
             var showPageIndicator by remember { mutableStateOf(false) }
 
             LaunchedEffect(pagerState.currentPage, indicatorRequest, pages.size) {
@@ -104,8 +143,9 @@ fun StandbyScreen(
                 key = { index -> pages[index].name },
                 userScrollEnabled = pages.size > 1,
             ) { pageIndex ->
-                val page = pages[pageIndex]
+                val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
                 val pageDescription = when (page) {
+                    StandbyPage.Widgets -> stringResource(R.string.standby_widgets_page)
                     StandbyPage.Clock -> stringResource(R.string.standby_clock_page)
                     StandbyPage.Music -> stringResource(R.string.standby_music_page)
                     StandbyPage.Calendar -> stringResource(R.string.standby_calendar_page)
@@ -117,6 +157,19 @@ fun StandbyScreen(
                         .semantics { contentDescription = pageDescription },
                 ) {
                     when (page) {
+                        StandbyPage.Widgets -> WidgetsView(
+                            settings = settings,
+                            calendarUiState = calendarUiState,
+                            weatherUiState = weatherUiState,
+                            batteryStatus = batteryStatus,
+                            nextAlarm = nextAlarm,
+                            isVisible = pagerState.currentPage == pageIndex ||
+                                pagerState.targetPage == pageIndex,
+                            onVisibilityChanged = onWidgetsVisibilityChanged,
+                            onRequestCalendarPermission = onRequestCalendarPermission,
+                            onOpenSettings = onOpenSettings,
+                        )
+
                         StandbyPage.Clock -> ClockView(
                             settings = settings,
                             isVisible = pagerState.currentPage == pageIndex,

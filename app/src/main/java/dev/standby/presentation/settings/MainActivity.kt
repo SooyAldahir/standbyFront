@@ -32,6 +32,7 @@ import dev.standby.StandbyApp
 import dev.standby.platform.device.StandbyConditionMonitor
 import dev.standby.platform.dream.StandbyDreamService
 import dev.standby.platform.calendar.CalendarPermissionStatus
+import dev.standby.platform.location.LocationPermissionStatus
 import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
 import dev.standby.presentation.standby.StandbyActivity
 import dev.standby.presentation.theme.StandbyTheme
@@ -54,6 +55,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission(),
     ) {
         (application as StandbyApp).container.calendarPermissionState.refresh(this)
+    }
+
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        (application as StandbyApp).container.locationPermissionState.refresh(this)
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -111,8 +118,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             StandbyTheme {
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
+                val citySearchState by viewModel.citySearchState.collectAsStateWithLifecycle()
                 val container = (application as StandbyApp).container
                 val calendarPermissionStatus by container.calendarPermissionState.status.collectAsStateWithLifecycle()
+                val locationPermissionStatus by container.locationPermissionState.status.collectAsStateWithLifecycle()
                 val lightSensorAvailable = remember(container) {
                     container.ambientLightMonitor.isSensorAvailable()
                 }
@@ -139,6 +148,25 @@ class MainActivity : ComponentActivity() {
                         onShowDate = viewModel::setShowDate,
                         onShowWeekday = viewModel::setShowWeekday,
                         onShowNextAlarm = viewModel::setShowNextAlarm,
+                        onShowWidgets = viewModel::setShowWidgets,
+                        onWidgetAutoRotate = viewModel::setWidgetAutoRotate,
+                        onWidgetAnalogShowSeconds = viewModel::setWidgetAnalogShowSeconds,
+                        onToggleLeftWidget = viewModel::toggleLeftWidget,
+                        onMoveLeftWidgetUp = viewModel::moveLeftWidgetUp,
+                        onMoveLeftWidgetDown = viewModel::moveLeftWidgetDown,
+                        onToggleRightWidget = viewModel::toggleRightWidget,
+                        onMoveRightWidgetUp = viewModel::moveRightWidgetUp,
+                        onMoveRightWidgetDown = viewModel::moveRightWidgetDown,
+                        onWeatherEnabled = viewModel::setWeatherEnabled,
+                        onWeatherUnit = viewModel::setWeatherUnit,
+                        onWeatherUseApproximateLocation = { enabled ->
+                            viewModel.setWeatherUseApproximateLocation(enabled)
+                            if (enabled) requestLocationPermission()
+                        },
+                        onOpenLocationPermission = ::requestLocationPermission,
+                        onSearchWeatherCity = viewModel::searchAndSaveWeatherCity,
+                        onClearWeatherCity = viewModel::clearWeatherCity,
+                        onResetCitySearchState = viewModel::resetCitySearchState,
                         onShowCalendar = { enabled ->
                             viewModel.setShowCalendar(enabled)
                             if (enabled) requestCalendarPermission()
@@ -158,6 +186,8 @@ class MainActivity : ComponentActivity() {
                     notificationListenerAccessGranted = notificationListenerAccessGranted,
                     fullScreenIntentAllowed = fullScreenIntentAllowed,
                     calendarPermissionStatus = calendarPermissionStatus,
+                    locationPermissionStatus = locationPermissionStatus,
+                    citySearchState = citySearchState,
                     lightSensorAvailable = lightSensorAvailable,
                 )
             }
@@ -176,7 +206,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         screenSaverStatus = readScreenSaverStatus()
         refreshNotificationAccess()
-        (application as StandbyApp).container.calendarPermissionState.refresh(this)
+        val container = (application as StandbyApp).container
+        container.calendarPermissionState.refresh(this)
+        container.locationPermissionState.refresh(this)
         synchronizeChargingActivationFromUi()
     }
 
@@ -276,6 +308,19 @@ class MainActivity : ComponentActivity() {
             CalendarPermissionStatus.Denied -> {
                 permissionState.markRequestLaunched()
                 calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+            }
+        }
+    }
+
+    private fun requestLocationPermission() {
+        val permissionState = (application as StandbyApp).container.locationPermissionState
+        permissionState.refresh(this)
+        when (permissionState.status.value) {
+            LocationPermissionStatus.Granted -> Unit
+            LocationPermissionStatus.DeniedPermanently -> openAppDetailsSettings()
+            LocationPermissionStatus.Denied -> {
+                permissionState.markRequestLaunched()
+                locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
         }
     }

@@ -4,14 +4,21 @@ import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.SavedWeatherLocation
 import dev.standby.domain.model.ScreenOffDelay
+import dev.standby.domain.model.TemperatureUnit
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
+import dev.standby.domain.model.WidgetType
+import dev.standby.domain.parseWidgetStack
+import dev.standby.domain.roundCoordinate
+import dev.standby.domain.serializeWidgetStack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,6 +49,37 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setShowDate(value: Boolean) = set(Keys.showDate, value)
     suspend fun setShowWeekday(value: Boolean) = set(Keys.showWeekday, value)
     suspend fun setShowNextAlarm(value: Boolean) = set(Keys.showNextAlarm, value)
+    suspend fun setShowWidgets(value: Boolean) = set(Keys.showWidgets, value)
+    suspend fun setWidgetAutoRotate(value: Boolean) = set(Keys.widgetAutoRotate, value)
+    suspend fun setWidgetAnalogShowSeconds(value: Boolean) = set(Keys.widgetAnalogShowSeconds, value)
+    suspend fun setLeftWidgetStack(widgets: List<WidgetType>) =
+        set(Keys.leftWidgetStack, serializeWidgetStack(widgets))
+
+    suspend fun setRightWidgetStack(widgets: List<WidgetType>) =
+        set(Keys.rightWidgetStack, serializeWidgetStack(widgets))
+
+    suspend fun setWeatherEnabled(value: Boolean) = set(Keys.weatherEnabled, value)
+    suspend fun setWeatherUnit(value: TemperatureUnit) = set(Keys.weatherUnit, value.name)
+    suspend fun setWeatherUseApproximateLocation(value: Boolean) =
+        set(Keys.weatherUseApproximateLocation, value)
+
+    suspend fun setWeatherLocation(location: SavedWeatherLocation?) {
+        dataStore.edit { prefs ->
+            val trimmedName = location?.cityName?.trim()?.takeIf(String::isNotBlank)
+            if (location == null || trimmedName == null ||
+                !location.latitude.isFinite() || !location.longitude.isFinite()
+            ) {
+                prefs.remove(Keys.weatherCityName)
+                prefs.remove(Keys.weatherLatitude)
+                prefs.remove(Keys.weatherLongitude)
+            } else {
+                prefs[Keys.weatherCityName] = trimmedName
+                prefs[Keys.weatherLatitude] = roundCoordinate(location.latitude)
+                prefs[Keys.weatherLongitude] = roundCoordinate(location.longitude)
+            }
+        }
+    }
+
     suspend fun setShowCalendar(value: Boolean) = set(Keys.showCalendar, value)
     suspend fun setShowMusic(value: Boolean) = set(Keys.showMusic, value)
     suspend fun setLyricsEnabled(value: Boolean) = set(Keys.lyricsEnabled, value)
@@ -57,6 +95,18 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     private fun Preferences.toUserSettings(): UserSettings {
         val defaults = UserSettings()
+        val cityName = this[Keys.weatherCityName]?.trim()?.takeIf(String::isNotBlank)
+        val latitude = this[Keys.weatherLatitude]?.takeIf(Double::isFinite)
+        val longitude = this[Keys.weatherLongitude]?.takeIf(Double::isFinite)
+        val weatherLocation = if (cityName != null && latitude != null && longitude != null) {
+            SavedWeatherLocation(
+                cityName = cityName,
+                latitude = roundCoordinate(latitude),
+                longitude = roundCoordinate(longitude),
+            )
+        } else {
+            null
+        }
         return UserSettings(
             autoActivation = this[Keys.autoActivation] ?: defaults.autoActivation,
             autoNightMode = this[Keys.autoNightMode] ?: defaults.autoNightMode,
@@ -68,6 +118,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             showDate = this[Keys.showDate] ?: defaults.showDate,
             showWeekday = this[Keys.showWeekday] ?: defaults.showWeekday,
             showNextAlarm = this[Keys.showNextAlarm] ?: defaults.showNextAlarm,
+            showWidgets = this[Keys.showWidgets] ?: defaults.showWidgets,
+            widgetAutoRotate = this[Keys.widgetAutoRotate] ?: defaults.widgetAutoRotate,
+            widgetAnalogShowSeconds = this[Keys.widgetAnalogShowSeconds] ?: defaults.widgetAnalogShowSeconds,
+            leftWidgetStack = this[Keys.leftWidgetStack]?.let(::parseWidgetStack) ?: defaults.leftWidgetStack,
+            rightWidgetStack = this[Keys.rightWidgetStack]?.let(::parseWidgetStack) ?: defaults.rightWidgetStack,
+            weatherEnabled = this[Keys.weatherEnabled] ?: defaults.weatherEnabled,
+            weatherUnit = enumOrDefault(this[Keys.weatherUnit], defaults.weatherUnit),
+            weatherUseApproximateLocation = this[Keys.weatherUseApproximateLocation]
+                ?: defaults.weatherUseApproximateLocation,
+            weatherLocation = weatherLocation,
             showCalendar = this[Keys.showCalendar] ?: defaults.showCalendar,
             showMusic = this[Keys.showMusic] ?: defaults.showMusic,
             lyricsEnabled = this[Keys.lyricsEnabled] ?: defaults.lyricsEnabled,
@@ -90,6 +150,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val showDate = booleanPreferencesKey("show_date")
         val showWeekday = booleanPreferencesKey("show_weekday")
         val showNextAlarm = booleanPreferencesKey("show_next_alarm")
+        val showWidgets = booleanPreferencesKey("show_widgets")
+        val widgetAutoRotate = booleanPreferencesKey("widget_auto_rotate")
+        val widgetAnalogShowSeconds = booleanPreferencesKey("widget_analog_show_seconds")
+        val leftWidgetStack = stringPreferencesKey("left_widget_stack")
+        val rightWidgetStack = stringPreferencesKey("right_widget_stack")
+        val weatherEnabled = booleanPreferencesKey("weather_enabled")
+        val weatherUnit = stringPreferencesKey("weather_unit")
+        val weatherUseApproximateLocation = booleanPreferencesKey("weather_use_approximate_location")
+        val weatherCityName = stringPreferencesKey("weather_city_name")
+        val weatherLatitude = doublePreferencesKey("weather_latitude")
+        val weatherLongitude = doublePreferencesKey("weather_longitude")
         val showCalendar = booleanPreferencesKey("show_calendar")
         val showMusic = booleanPreferencesKey("show_music")
         val lyricsEnabled = booleanPreferencesKey("lyrics_enabled")

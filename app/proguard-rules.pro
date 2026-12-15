@@ -4,3 +4,5 @@
 -keep enum dev.standby.domain.model.ThemeOption { *; }
 -keep enum dev.standby.domain.model.TimeFormat { *; }
 -keep enum dev.standby.domain.model.ScreenOffDelay { *; }
+-keep enum dev.standby.domain.model.TemperatureUnit { *; }
+-keep enum dev.standby.domain.model.WidgetType { *; }

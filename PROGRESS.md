@@ -1,7 +1,7 @@
 # PROGRESS.md
 
-**Fase actual:** 7 — Sprint 7.1 implementado y verificado localmente (pendiente prueba en dispositivo). Fases 0–6 integradas en `main` (87422f8); release con R8 probado por el usuario en el S25 Ultra.
-**Siguiente paso:** probar el Sprint 7.1 en el S25 Ultra y esperar autorización antes del Sprint 7.2. Siguen pendientes la matriz manual (5.1) y el perfilado (5.2).
+**Fase actual:** 7 — Sprint 7.2 implementado y verificado localmente (pendiente prueba en dispositivo de 7.1 y 7.2). Fases 0–6 integradas en `main` (87422f8); release con R8 probado por el usuario en el S25 Ultra.
+**Siguiente paso:** probar los Sprints 7.1 y 7.2 en el S25 Ultra y esperar autorización antes del Sprint 7.3. Siguen pendientes la matriz manual (5.1) y el perfilado (5.2).
 
 **Dispositivo (2026-11-22):** el S25 Ultra tiene el menú *Salvapantallas*, así que D-001 es viable. "Standby" aparecerá en la lista cuando exista `StandbyDreamService` (Sprint 2.1).
 
@@ -175,9 +175,12 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - [ ] **Pendiente:** prueba en el S25 Ultra
 - Aceptación: en una habitación oscura cambia a rojo en pocos segundos sin parpadeos y vuelve al encender la luz; la alarma programada aparece y se actualiza al cambiarla.
 
-**Sprint 7.2 · Página de widgets (dos pilas)**
-- [ ] Página nueva con dos pilas lado a lado, cada una con desplazamiento vertical y rotación automática opcional
-- [ ] Widgets propios: reloj pequeño, calendario, clima (Open-Meteo, sin clave), batería, próxima alarma
+**Sprint 7.2 · Página de widgets (dos pilas)** (D-020)
+- [x] Página nueva `StandbyPage.Widgets` colocada la primera en `HorizontalPager` (abriendo siempre en `StandbyPage.Clock`) con ajuste `showWidgets` (por defecto `true`) y dos pilas independientes (`VerticalPager` en tarjetas redondeadas de 32 dp) con indicador vertical de puntos (~2 s) y rotación inteligente opcional (`widgetAutoRotate`, 60 s desfasados, pausa al interactuar)
+- [x] Cinco widgets autónomos con soporte de modo nocturno rojo, acento exclusivo del reloj analógico y acciones de accesibilidad (`CustomAccessibilityAction` + resúmenes `contentDescription`): reloj analógico (`Canvas`, segundero opcional desactivado por defecto), calendario compacto (hoy/mañana, permiso a demanda), clima (Open-Meteo opt-in `weatherEnabled=false`, ciudad geocodificada o `ACCESS_COARSE_LOCATION` redondeado a 2 decimales, °C/°F, caché en memoria con refresco cada 30 min solo visible y respaldo offline con hora), batería del teléfono (`ACTION_BATTERY_CHANGED` con `awaitClose`, sin Bluetooth) y próxima alarma (ventana de 24 h reutilizando Sprint 7.1)
+- [x] Configuración de pilas izquierda/derecha en Ajustes (activar/desactivar y reordenar con botones subir/bajar accesibles), persistencia robusta por nombres de `WidgetType` separados por comas, reglas `-keep` en `app/proguard-rules.pro` para `WidgetType` y `TemperatureUnit`, suscripción de fuentes con `SharingStarted.WhileSubscribed(0)` solo mientras están visibles, y `@Preview` de la página (normal y nocturna) y de cada widget
+- Verificación (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · sin avisos `w:` de Kotlin ni avisos de R8 · `testDebugUnitTest` ✅ 132/132 (21 nuevos: `WidgetStackCodecTest`, `WeatherMapperTest`, `WeatherRepositoryTest`, `BatteryStatusMapperTest`, `AnalogClockAnglesTest`, `WidgetCalendarFilterTest`, más nuevos casos en `VisiblePagesTest`, `NextAlarmFormatterTest` y `SettingsRepositoryTest`) · `lintDebug` ✅ 0 errores, 0 avisos nuevos (6 avisos preexistentes de manifest/dependencias)
+- [ ] **Pendiente:** prueba en el S25 Ultra
 
 **Sprint 7.3 · Relojes solar y flotante + color deslizando hacia arriba**
 - [ ] Estilo "Solar" (degradado según la posición del sol) y "Flotante" (números grandes redondeados)

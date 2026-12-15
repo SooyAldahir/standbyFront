@@ -2,45 +2,61 @@ package dev.standby.presentation.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.standby.R
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.SavedWeatherLocation
 import dev.standby.domain.model.ScreenOffDelay
+import dev.standby.domain.model.TemperatureUnit
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
+import dev.standby.domain.model.WidgetType
 import dev.standby.platform.calendar.CalendarPermissionStatus
+import dev.standby.platform.location.LocationPermissionStatus
 import dev.standby.presentation.components.ActionRow
 import dev.standby.presentation.components.OptionRow
 import dev.standby.presentation.components.RowDivider
 import dev.standby.presentation.components.SettingsSection
 import dev.standby.presentation.components.SwitchRow
+import dev.standby.presentation.theme.SectionLabelStyle
 import dev.standby.presentation.theme.StandbyTheme
 
 /** All callbacks the settings screen can trigger. Keeps the screen free of ViewModel references. */
@@ -60,6 +76,22 @@ data class SettingsActions(
     val onShowDate: (Boolean) -> Unit = {},
     val onShowWeekday: (Boolean) -> Unit = {},
     val onShowNextAlarm: (Boolean) -> Unit = {},
+    val onShowWidgets: (Boolean) -> Unit = {},
+    val onWidgetAutoRotate: (Boolean) -> Unit = {},
+    val onWidgetAnalogShowSeconds: (Boolean) -> Unit = {},
+    val onToggleLeftWidget: (WidgetType) -> Unit = {},
+    val onMoveLeftWidgetUp: (WidgetType) -> Unit = {},
+    val onMoveLeftWidgetDown: (WidgetType) -> Unit = {},
+    val onToggleRightWidget: (WidgetType) -> Unit = {},
+    val onMoveRightWidgetUp: (WidgetType) -> Unit = {},
+    val onMoveRightWidgetDown: (WidgetType) -> Unit = {},
+    val onWeatherEnabled: (Boolean) -> Unit = {},
+    val onWeatherUnit: (TemperatureUnit) -> Unit = {},
+    val onWeatherUseApproximateLocation: (Boolean) -> Unit = {},
+    val onOpenLocationPermission: () -> Unit = {},
+    val onSearchWeatherCity: (String) -> Unit = {},
+    val onClearWeatherCity: () -> Unit = {},
+    val onResetCitySearchState: () -> Unit = {},
     val onShowCalendar: (Boolean) -> Unit = {},
     val onOpenCalendarPermission: () -> Unit = {},
     val onShowMusic: (Boolean) -> Unit = {},
@@ -74,14 +106,17 @@ enum class ScreenSaverStatus { StandbySelected, OtherSelected, Unknown }
 fun SettingsScreen(
     settings: UserSettings?,
     actions: SettingsActions,
+    modifier: Modifier = Modifier,
     screenSaverStatus: ScreenSaverStatus = ScreenSaverStatus.Unknown,
     notificationsAllowed: Boolean = false,
     notificationListenerAccessGranted: Boolean = false,
     fullScreenIntentAllowed: Boolean = true,
     calendarPermissionStatus: CalendarPermissionStatus = CalendarPermissionStatus.Denied,
+    locationPermissionStatus: LocationPermissionStatus = LocationPermissionStatus.Denied,
+    citySearchState: WeatherCitySearchState = WeatherCitySearchState.Idle,
     lightSensorAvailable: Boolean = true,
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (settings != null) {
             SettingsContent(
                 settings = settings,
@@ -91,6 +126,8 @@ fun SettingsScreen(
                 notificationListenerAccessGranted = notificationListenerAccessGranted,
                 fullScreenIntentAllowed = fullScreenIntentAllowed,
                 calendarPermissionStatus = calendarPermissionStatus,
+                locationPermissionStatus = locationPermissionStatus,
+                citySearchState = citySearchState,
                 lightSensorAvailable = lightSensorAvailable,
             )
         }
@@ -106,9 +143,12 @@ private fun SettingsContent(
     notificationListenerAccessGranted: Boolean,
     fullScreenIntentAllowed: Boolean,
     calendarPermissionStatus: CalendarPermissionStatus,
+    locationPermissionStatus: LocationPermissionStatus,
+    citySearchState: WeatherCitySearchState,
     lightSensorAvailable: Boolean,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var showWeatherCityDialog by rememberSaveable { mutableStateOf(false) }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
 
     LazyColumn(
@@ -276,6 +316,97 @@ private fun SettingsContent(
         }
 
         item {
+            SettingsSection(stringResource(R.string.section_widgets)) {
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_widgets),
+                    subtitle = stringResource(R.string.setting_show_widgets_desc),
+                    checked = settings.showWidgets,
+                    onCheckedChange = actions.onShowWidgets,
+                )
+                if (settings.showWidgets) {
+                    RowDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.setting_widget_auto_rotate),
+                        subtitle = stringResource(R.string.setting_widget_auto_rotate_desc),
+                        checked = settings.widgetAutoRotate,
+                        onCheckedChange = actions.onWidgetAutoRotate,
+                    )
+                    RowDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.setting_widget_analog_seconds),
+                        subtitle = stringResource(R.string.setting_widget_analog_seconds_desc),
+                        checked = settings.widgetAnalogShowSeconds,
+                        onCheckedChange = actions.onWidgetAnalogShowSeconds,
+                    )
+                    RowDivider()
+                    WidgetStackEditor(
+                        title = stringResource(R.string.setting_widgets_left_stack),
+                        activeWidgets = settings.leftWidgetStack,
+                        onToggle = actions.onToggleLeftWidget,
+                        onMoveUp = actions.onMoveLeftWidgetUp,
+                        onMoveDown = actions.onMoveLeftWidgetDown,
+                    )
+                    RowDivider()
+                    WidgetStackEditor(
+                        title = stringResource(R.string.setting_widgets_right_stack),
+                        activeWidgets = settings.rightWidgetStack,
+                        onToggle = actions.onToggleRightWidget,
+                        onMoveUp = actions.onMoveRightWidgetUp,
+                        onMoveDown = actions.onMoveRightWidgetDown,
+                    )
+                    RowDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.setting_weather_enabled),
+                        subtitle = stringResource(R.string.setting_weather_privacy),
+                        checked = settings.weatherEnabled,
+                        onCheckedChange = actions.onWeatherEnabled,
+                    )
+                    if (settings.weatherEnabled) {
+                        RowDivider()
+                        OptionRow(
+                            title = stringResource(R.string.setting_weather_unit),
+                            selected = settings.weatherUnit,
+                            options = TemperatureUnit.entries,
+                            label = { stringResource(it.labelRes()) },
+                            onSelect = actions.onWeatherUnit,
+                        )
+                        RowDivider()
+                        val citySubtitle = settings.weatherLocation?.let { location ->
+                            stringResource(
+                                R.string.setting_weather_city_summary,
+                                location.cityName,
+                                location.latitude,
+                                location.longitude,
+                            )
+                        } ?: stringResource(R.string.setting_weather_city_unset)
+                        ActionRow(
+                            title = stringResource(R.string.setting_weather_city),
+                            subtitle = citySubtitle,
+                            onClick = {
+                                actions.onResetCitySearchState()
+                                showWeatherCityDialog = true
+                            },
+                        )
+                        RowDivider()
+                        SwitchRow(
+                            title = stringResource(R.string.setting_weather_approx_location),
+                            subtitle = stringResource(R.string.setting_weather_approx_location_desc),
+                            checked = settings.weatherUseApproximateLocation,
+                            onCheckedChange = actions.onWeatherUseApproximateLocation,
+                        )
+                        if (settings.weatherUseApproximateLocation) {
+                            RowDivider()
+                            LocationPermissionRow(
+                                status = locationPermissionStatus,
+                                onOpenPermission = actions.onOpenLocationPermission,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             SettingsSection(stringResource(R.string.section_modules)) {
                 SwitchRow(
                     title = stringResource(R.string.setting_show_music),
@@ -330,6 +461,19 @@ private fun SettingsContent(
         }
     }
 
+    if (showWeatherCityDialog) {
+        WeatherCityDialog(
+            currentLocation = settings.weatherLocation,
+            searchState = citySearchState,
+            onSearch = actions.onSearchWeatherCity,
+            onClear = actions.onClearWeatherCity,
+            onDismiss = {
+                showWeatherCityDialog = false
+                actions.onResetCitySearchState()
+            },
+        )
+    }
+
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
@@ -347,6 +491,180 @@ private fun SettingsContent(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
+}
+
+@Composable
+private fun WidgetStackEditor(
+    title: String,
+    activeWidgets: List<WidgetType>,
+    onToggle: (WidgetType) -> Unit,
+    onMoveUp: (WidgetType) -> Unit,
+    onMoveDown: (WidgetType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val orderedWidgets = activeWidgets + WidgetType.entries.filterNot { it in activeWidgets }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title.uppercase(),
+            style = SectionLabelStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+        )
+        orderedWidgets.forEach { widget ->
+            val activeIndex = activeWidgets.indexOf(widget)
+            val isActive = activeIndex >= 0
+            val widgetLabel = stringResource(widget.labelRes())
+            val moveUpDescription = stringResource(R.string.widget_move_up_description, widgetLabel)
+            val moveDownDescription = stringResource(R.string.widget_move_down_description, widgetLabel)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = isActive,
+                            role = Role.Checkbox,
+                            onValueChange = { onToggle(widget) },
+                        )
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = isActive,
+                        onCheckedChange = null,
+                    )
+                    Text(
+                        text = widgetLabel,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isActive) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
+
+                IconButton(
+                    onClick = { onMoveUp(widget) },
+                    enabled = isActive && activeIndex > 0,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_up),
+                        contentDescription = moveUpDescription,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { onMoveDown(widget) },
+                    enabled = isActive && activeIndex < activeWidgets.lastIndex,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_down),
+                        contentDescription = moveDownDescription,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherCityDialog(
+    currentLocation: SavedWeatherLocation?,
+    searchState: WeatherCitySearchState,
+    onSearch: (String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var cityInput by rememberSaveable(currentLocation?.cityName) {
+        mutableStateOf(currentLocation?.cityName.orEmpty())
+    }
+    val isSearching = searchState == WeatherCitySearchState.Searching
+
+    LaunchedEffect(searchState) {
+        if (searchState == WeatherCitySearchState.Saved) {
+            onDismiss()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.weather_city_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = cityInput,
+                    onValueChange = { cityInput = it },
+                    label = { Text(stringResource(R.string.weather_city_dialog_hint)) },
+                    singleLine = true,
+                    enabled = !isSearching,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val feedbackRes = when (searchState) {
+                    WeatherCitySearchState.Searching -> R.string.weather_city_searching
+                    WeatherCitySearchState.NotFound -> R.string.weather_city_not_found
+                    WeatherCitySearchState.Error -> R.string.weather_city_error
+                    WeatherCitySearchState.Idle,
+                    WeatherCitySearchState.Saved -> null
+                }
+                if (feedbackRes != null) {
+                    Text(
+                        text = stringResource(feedbackRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSearch(cityInput) },
+                enabled = !isSearching && cityInput.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.weather_city_dialog_search))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (currentLocation != null) {
+                    TextButton(
+                        onClick = onClear,
+                        enabled = !isSearching,
+                    ) {
+                        Text(stringResource(R.string.weather_city_dialog_clear))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
+}
+
+@Composable
+private fun LocationPermissionRow(status: LocationPermissionStatus, onOpenPermission: () -> Unit) {
+    val subtitle = when (status) {
+        LocationPermissionStatus.Granted -> R.string.location_permission_granted
+        LocationPermissionStatus.Denied -> R.string.location_permission_denied
+        LocationPermissionStatus.DeniedPermanently -> R.string.location_permission_denied_permanently
+    }
+    val action = status != LocationPermissionStatus.Granted
+    ActionRow(
+        title = stringResource(R.string.location_permission_title),
+        subtitle = stringResource(subtitle),
+        onClick = if (action) onOpenPermission else ({}),
+    )
 }
 
 @Composable
@@ -391,7 +709,7 @@ private fun NotificationListenerAccessRow(isGranted: Boolean, onGrant: () -> Uni
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 1400)
+@Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 1900)
 @Composable
 private fun SettingsScreenPreview() {
     StandbyTheme { SettingsScreen(UserSettings(), SettingsActions()) }

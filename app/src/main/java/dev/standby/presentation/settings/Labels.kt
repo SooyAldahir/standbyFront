@@ -4,8 +4,10 @@ import androidx.annotation.StringRes
 import dev.standby.R
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.ScreenOffDelay
+import dev.standby.domain.model.TemperatureUnit
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
+import dev.standby.domain.model.WidgetType
 
 @StringRes
 fun TimeFormat.labelRes(): Int = when (this) {
@@ -37,4 +39,19 @@ fun ScreenOffDelay.labelRes(): Int = when (this) {
     ScreenOffDelay.Minutes30 -> R.string.screen_off_30_minutes
     ScreenOffDelay.Hour1 -> R.string.screen_off_1_hour
     ScreenOffDelay.Hours2 -> R.string.screen_off_2_hours
+}
+
+@StringRes
+fun TemperatureUnit.labelRes(): Int = when (this) {
+    TemperatureUnit.Celsius -> R.string.temperature_unit_celsius
+    TemperatureUnit.Fahrenheit -> R.string.temperature_unit_fahrenheit
+}
+
+@StringRes
+fun WidgetType.labelRes(): Int = when (this) {
+    WidgetType.Clock -> R.string.widget_name_clock
+    WidgetType.Calendar -> R.string.widget_name_calendar
+    WidgetType.Weather -> R.string.widget_name_weather
+    WidgetType.Battery -> R.string.widget_name_battery
+    WidgetType.NextAlarm -> R.string.widget_name_next_alarm
 }

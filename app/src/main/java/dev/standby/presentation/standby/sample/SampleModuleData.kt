@@ -1,11 +1,20 @@
 // Datos exclusivos para @Preview. Standby en ejecución siempre usa repositorios del sistema.
 package dev.standby.presentation.standby.sample
 
+import dev.standby.domain.model.BatteryChargingState
+import dev.standby.domain.model.BatteryStatus
 import dev.standby.domain.model.CalendarEvent
+import dev.standby.domain.model.ChargingSource
+import dev.standby.domain.model.HourlyWeatherForecast
 import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.PlaybackStatus
+import dev.standby.domain.model.TemperatureUnit
+import dev.standby.domain.model.WeatherCondition
+import dev.standby.domain.model.WeatherSnapshot
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.music.MusicUiState
+import dev.standby.presentation.standby.widgets.WeatherUiState
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -29,6 +38,37 @@ object SampleModuleData {
 
     val calendar = CalendarUiState(
         upcomingEvents = sampleEvents(),
+    )
+
+    val battery = BatteryStatus(
+        levelPercent = 84,
+        chargingState = BatteryChargingState.ChargingWireless,
+        chargingSource = ChargingSource.Wireless,
+    )
+
+    val weatherSnapshot = WeatherSnapshot(
+        locationName = "Madrid",
+        temperatureCelsius = 18.4,
+        highCelsius = 21.0,
+        lowCelsius = 10.5,
+        condition = WeatherCondition.PartlyCloudy,
+        isDay = true,
+        hourly = listOf(
+            HourlyWeatherForecast(LocalDateTime.of(2026, 12, 15, 16, 0), 19.0, WeatherCondition.Clear),
+            HourlyWeatherForecast(LocalDateTime.of(2026, 12, 15, 17, 0), 18.0, WeatherCondition.PartlyCloudy),
+            HourlyWeatherForecast(LocalDateTime.of(2026, 12, 15, 18, 0), 16.0, WeatherCondition.Cloudy),
+            HourlyWeatherForecast(LocalDateTime.of(2026, 12, 15, 19, 0), 14.0, WeatherCondition.Rain),
+            HourlyWeatherForecast(LocalDateTime.of(2026, 12, 15, 20, 0), 13.0, WeatherCondition.Rain),
+        ),
+        updatedAtMillis = LocalDateTime.of(2026, 12, 15, 15, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli(),
+    )
+
+    val weather = WeatherUiState.Available(
+        snapshot = weatherSnapshot,
+        unit = TemperatureUnit.Celsius,
     )
 
     private fun sampleEvents(): List<CalendarEvent> {

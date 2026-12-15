@@ -15,15 +15,25 @@ import dev.standby.data.media.MediaRepository
 import dev.standby.data.media.MediaRepositoryState
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.settings.SettingsRepository
+import dev.standby.data.weather.WeatherRepository
+import dev.standby.data.weather.WeatherRepositoryState
+import dev.standby.data.weather.WeatherRequest
 import dev.standby.domain.NightModeEvaluator
+import dev.standby.domain.model.BatteryStatus
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.LyricsTrack
 import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.NextAlarm
+import dev.standby.domain.model.SavedWeatherLocation
+import dev.standby.domain.model.TemperatureUnit
 import dev.standby.domain.model.UserSettings
+import dev.standby.domain.model.WidgetType
 import dev.standby.platform.calendar.CalendarPermissionState
 import dev.standby.platform.device.AmbientLightMonitor
+import dev.standby.platform.device.BatteryMonitor
 import dev.standby.platform.device.NextAlarmSource
+import dev.standby.platform.location.LocationPermissionState
+import dev.standby.platform.location.LocationPermissionStatus
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
 import dev.standby.presentation.standby.calendar.CalendarUiState
@@ -33,6 +43,7 @@ import dev.standby.presentation.standby.music.MusicLyricsState
 import dev.standby.presentation.standby.music.MusicUiState
 import dev.standby.presentation.standby.notifications.NotificationUiItem
 import dev.standby.presentation.standby.notifications.NotificationsUiState
+import dev.standby.presentation.standby.widgets.WeatherUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,10 +69,18 @@ class StandbyViewModel(
     private val calendarPermissionState: CalendarPermissionState,
     private val ambientLightMonitor: AmbientLightMonitor,
     private val nextAlarmSource: NextAlarmSource,
+    private val batteryMonitor: BatteryMonitor,
+    private val locationPermissionState: LocationPermissionState,
+    private val weatherRepository: WeatherRepository,
     private val nightModeEvaluator: NightModeEvaluator = NightModeEvaluator(),
 ) : ViewModel() {
 
     private val blurredArtworkCache = BlurredArtworkCache()
+    private val musicPageVisible = MutableStateFlow(false)
+    private val calendarPageVisible = MutableStateFlow(false)
+    private val widgetsPageVisible = MutableStateFlow(false)
+    private val visibleWidgetTypes = MutableStateFlow<Set<WidgetType>>(emptySet())
+    private val lyricsModePreferred = MutableStateFlow(false)
 
     val settings: StateFlow<UserSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
@@ -85,9 +104,12 @@ class StandbyViewModel(
         )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val nextAlarm: StateFlow<NextAlarm?> = settings
-        .filterNotNull()
-        .map { current -> current.showNextAlarm }
+    val nextAlarm: StateFlow<NextAlarm?> = combine(
+        settings.filterNotNull(),
+        visibleWidgetTypes,
+    ) { current, activeWidgets ->
+        current.showNextAlarm || WidgetType.NextAlarm in activeWidgets
+    }
         .distinctUntilChanged()
         .flatMapLatest { enabled ->
             if (enabled) nextAlarmSource.observeNextAlarm() else flowOf(null)
@@ -97,6 +119,66 @@ class StandbyViewModel(
             SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
             initialValue = null,
         )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val batteryStatus: StateFlow<BatteryStatus?> = visibleWidgetTypes
+        .map { activeWidgets -> WidgetType.Battery in activeWidgets }
+        .distinctUntilChanged()
+        .flatMapLatest { observe ->
+            if (observe) batteryMonitor.observeBattery() else flowOf(null)
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+            initialValue = null,
+        )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val weatherRepositoryState: StateFlow<WeatherRepositoryState> = combine(
+        settings.filterNotNull(),
+        widgetsPageVisible,
+        locationPermissionState.status,
+    ) { current, isWidgetsVisible, locationPermission ->
+        val hasWeatherWidget = current.showWidgets &&
+            (WidgetType.Weather in current.leftWidgetStack || WidgetType.Weather in current.rightWidgetStack)
+        WeatherObservationKey(
+            shouldObserve = isWidgetsVisible && hasWeatherWidget,
+            enabled = current.weatherEnabled,
+            useApproximateLocation = current.weatherUseApproximateLocation,
+            locationPermissionGranted = locationPermission == LocationPermissionStatus.Granted,
+            savedLocation = current.weatherLocation,
+        )
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { key ->
+            when {
+                !key.enabled -> flowOf(WeatherRepositoryState.Disabled)
+                !key.shouldObserve -> flowOf(WeatherRepositoryState.Loading())
+                else -> weatherRepository.observeWeather(
+                    WeatherRequest(
+                        enabled = true,
+                        useApproximateLocation = key.useApproximateLocation,
+                        savedLocation = key.savedLocation,
+                    ),
+                )
+            }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+            initialValue = WeatherRepositoryState.Disabled,
+        )
+
+    val weatherUiState: StateFlow<WeatherUiState> = combine(
+        settings.filterNotNull().map { it.weatherUnit }.distinctUntilChanged(),
+        weatherRepositoryState,
+    ) { unit, state ->
+        toWeatherUiState(state, unit)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+        initialValue = WeatherUiState.Disabled,
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val mediaState: StateFlow<MediaRepositoryState> = settings
@@ -113,9 +195,6 @@ class StandbyViewModel(
             SharingStarted.WhileSubscribed(5_000),
             MediaRepositoryState.NoSession,
         )
-
-    private val musicPageVisible = MutableStateFlow(false)
-    private val lyricsModePreferred = MutableStateFlow(false)
 
     private val renderedMediaState = mediaState
         .map { state ->
@@ -185,23 +264,36 @@ class StandbyViewModel(
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val calendarUiState: StateFlow<CalendarUiState> = settings
-        .filterNotNull()
-        .flatMapLatest { currentSettings ->
-            if (currentSettings.showCalendar) {
+    val calendarUiState: StateFlow<CalendarUiState> = combine(
+        settings.filterNotNull(),
+        calendarPageVisible,
+        widgetsPageVisible,
+    ) { currentSettings, isCalendarVisible, isWidgetsVisible ->
+        val calendarPageNeedsData = currentSettings.showCalendar && isCalendarVisible
+        val widgetNeedsData = currentSettings.showWidgets && isWidgetsVisible &&
+            (WidgetType.Calendar in currentSettings.leftWidgetStack ||
+                WidgetType.Calendar in currentSettings.rightWidgetStack)
+        calendarPageNeedsData || widgetNeedsData
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { shouldObserve ->
+            if (shouldObserve) {
                 combine(
                     calendarRepository.upcomingEvents,
                     calendarPermissionState.status,
                 ) { events, permissionStatus -> CalendarUiState(events, permissionStatus) }
             } else {
-                flowOf(CalendarUiState(emptyList(), calendarPermissionState.status.value))
+                calendarPermissionState.status.map { permissionStatus ->
+                    CalendarUiState(emptyList(), permissionStatus)
+                }
             }
         }
         .stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
             CalendarUiState(emptyList(), calendarPermissionState.status.value),
         )
+
     val notificationsUiState: StateFlow<NotificationsUiState> = combine(
         notificationRepository.notifications,
         notificationRepository.hiddenKeys,
@@ -230,11 +322,22 @@ class StandbyViewModel(
     init {
         notificationAccessState.refresh()
         calendarPermissionState.refreshGrantedState()
+        locationPermissionState.refreshGrantedState()
     }
 
     fun hideNotification(key: String) = notificationRepository.hide(key)
+
     fun setMusicPageVisible(visible: Boolean) {
         musicPageVisible.value = visible
+    }
+
+    fun setCalendarPageVisible(visible: Boolean) {
+        calendarPageVisible.value = visible
+    }
+
+    fun setWidgetsVisibility(pageVisible: Boolean, activeWidgets: Set<WidgetType>) {
+        widgetsPageVisible.value = pageVisible
+        visibleWidgetTypes.value = if (pageVisible) activeWidgets else emptySet()
     }
 
     fun toggleLyricsMode() {
@@ -245,6 +348,17 @@ class StandbyViewModel(
     fun skipToPrevious() = mediaRepository.skipToPrevious()
     fun skipToNext() = mediaRepository.skipToNext()
 
+    private fun toWeatherUiState(
+        state: WeatherRepositoryState,
+        unit: TemperatureUnit,
+    ): WeatherUiState = when (state) {
+        WeatherRepositoryState.Disabled -> WeatherUiState.Disabled
+        WeatherRepositoryState.NoLocation -> WeatherUiState.NoLocation
+        is WeatherRepositoryState.Loading -> WeatherUiState.Loading(unit = unit, cached = state.cached)
+        is WeatherRepositoryState.Available -> WeatherUiState.Available(snapshot = state.snapshot, unit = unit)
+        is WeatherRepositoryState.Error -> WeatherUiState.Error(unit = unit, lastKnown = state.lastKnown)
+    }
+
     private fun toMusicUiState(
         state: MediaRepositoryState,
         blurredArtwork: ImageBitmap?,
@@ -254,11 +368,13 @@ class StandbyViewModel(
             artwork = null,
             availability = MusicAvailability.NoPermission,
         )
+
         MediaRepositoryState.NoSession -> MusicUiState(
             mediaInfo = null,
             artwork = null,
             availability = MusicAvailability.NoSession,
         )
+
         is MediaRepositoryState.Session -> MusicUiState(
             mediaInfo = state.mediaInfo,
             artwork = state.artwork?.asImageBitmap(),
@@ -298,6 +414,14 @@ class StandbyViewModel(
 
     private data class LyricsUiSnapshot(val track: LyricsTrack?, val state: MusicLyricsState)
 
+    private data class WeatherObservationKey(
+        val shouldObserve: Boolean,
+        val enabled: Boolean,
+        val useApproximateLocation: Boolean,
+        val locationPermissionGranted: Boolean,
+        val savedLocation: SavedWeatherLocation?,
+    )
+
     companion object {
         val Factory = viewModelFactory {
             initializer {
@@ -313,6 +437,9 @@ class StandbyViewModel(
                     calendarPermissionState = app.container.calendarPermissionState,
                     ambientLightMonitor = app.container.ambientLightMonitor,
                     nextAlarmSource = app.container.nextAlarmSource,
+                    batteryMonitor = app.container.batteryMonitor,
+                    locationPermissionState = app.container.locationPermissionState,
+                    weatherRepository = app.container.weatherRepository,
                 )
             }
         }

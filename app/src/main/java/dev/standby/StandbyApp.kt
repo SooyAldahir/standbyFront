@@ -11,11 +11,16 @@ import dev.standby.data.lyrics.LrclibLyricsProvider
 import dev.standby.data.lyrics.LyricsRepository
 import dev.standby.data.lyrics.NoLyricsProvider
 import dev.standby.data.settings.SettingsRepository
+import dev.standby.data.weather.OpenMeteoClient
+import dev.standby.data.weather.WeatherRepository
 import dev.standby.platform.charging.ChargingActivationScheduler
 import dev.standby.platform.calendar.CalendarDataSource
 import dev.standby.platform.calendar.CalendarPermissionState
 import dev.standby.platform.device.AmbientLightMonitor
+import dev.standby.platform.device.BatteryMonitor
 import dev.standby.platform.device.NextAlarmSource
+import dev.standby.platform.location.ApproximateLocationSource
+import dev.standby.platform.location.LocationPermissionState
 import dev.standby.platform.media.MediaSessionSource
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
@@ -36,6 +41,9 @@ class StandbyApp : Application() {
         applicationScope.launch {
             container.settingsRepository.settings.collect { settings ->
                 container.notificationRepository.setEnabled(settings.showNotifications)
+                if (!settings.weatherEnabled) {
+                    container.weatherRepository.clearCache()
+                }
                 container.chargingActivationScheduler.synchronize(
                     autoActivation = settings.autoActivation,
                     consumeCurrentSession = false,
@@ -66,4 +74,9 @@ class AppContainer(context: Context) {
     val calendarRepository = CalendarRepository(calendarDataSource, calendarPermissionState)
     val ambientLightMonitor = AmbientLightMonitor(context)
     val nextAlarmSource = NextAlarmSource(context)
+    val batteryMonitor = BatteryMonitor(context)
+    val locationPermissionState = LocationPermissionState(context)
+    val approximateLocationSource = ApproximateLocationSource(context)
+    val openMeteoClient = OpenMeteoClient(BuildConfig.VERSION_NAME)
+    val weatherRepository = WeatherRepository(openMeteoClient, approximateLocationSource)
 }

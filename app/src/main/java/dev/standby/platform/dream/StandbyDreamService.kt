@@ -65,6 +65,7 @@ class StandbyDreamService : DreamService() {
                 onScreenOff = { finish() },
                 onRequestCalendarPermission = ::openMainActivityForCalendarPermission,
                 onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
+                onOpenSettings = ::openMainActivitySettings,
             )
         }
         setContentView(composeView)
@@ -72,7 +73,9 @@ class StandbyDreamService : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
-        (application as StandbyApp).container.calendarPermissionState.refreshGrantedState()
+        val container = (application as StandbyApp).container
+        container.calendarPermissionState.refreshGrantedState()
+        container.locationPermissionState.refreshGrantedState()
         composeHost.onDreamingStarted()
     }
 
@@ -84,6 +87,19 @@ class StandbyDreamService : DreamService() {
     override fun onDestroy() {
         composeHost.onDestroy()
         super.onDestroy()
+    }
+
+    private fun openMainActivitySettings() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "Could not open Standby settings from the dream", error)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied opening Standby settings from the dream", error)
+        }
     }
 
     private fun openMainActivityForCalendarPermission() {
@@ -113,10 +129,13 @@ private fun DreamContent(
     onScreenOff: () -> Unit,
     onRequestCalendarPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
     val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
+    val batteryStatus by viewModel.batteryStatus.collectAsStateWithLifecycle()
+    val weatherUiState by viewModel.weatherUiState.collectAsStateWithLifecycle()
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
     val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
     val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
@@ -155,11 +174,13 @@ private fun DreamContent(
                 if (showExperience) {
                     val screenContent: @Composable () -> Unit = {
                         StandbyScreen(
-                            settings = activeSettings,
+                            settings = settings,
                             musicUiState = musicUiState,
                             calendarUiState = calendarUiState,
                             notificationsUiState = notificationsUiState,
                             nextAlarm = nextAlarm,
+                            batteryStatus = batteryStatus,
+                            weatherUiState = weatherUiState,
                             musicCallbacks = MusicControlCallbacks(
                                 onPrevious = viewModel::skipToPrevious,
                                 onPlayPause = viewModel::playPause,
@@ -167,8 +188,11 @@ private fun DreamContent(
                                 onToggleLyrics = viewModel::toggleLyricsMode,
                             ),
                             onMusicPageVisibilityChanged = viewModel::setMusicPageVisible,
+                            onCalendarPageVisibilityChanged = viewModel::setCalendarPageVisible,
+                            onWidgetsVisibilityChanged = viewModel::setWidgetsVisibility,
                             onRequestCalendarPermission = onRequestCalendarPermission,
                             onOpenNotificationSettings = onOpenNotificationSettings,
+                            onOpenSettings = onOpenSettings,
                             onHideNotification = viewModel::hideNotification,
                         )
                     }

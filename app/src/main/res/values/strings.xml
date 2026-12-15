@@ -9,6 +9,7 @@
 
     <string name="section_behavior">Comportamiento</string>
     <string name="section_clock">Reloj</string>
+    <string name="section_widgets">Widgets</string>
     <string name="section_modules">Módulos</string>
     <string name="section_other">Otros</string>
     <string name="section_screensaver">Salvapantallas</string>
@@ -72,6 +73,7 @@
     <string name="theme_mint">Menta</string>
 
     <string name="standby_page_indicator">Página %1$d de %2$d</string>
+    <string name="standby_widgets_page">Widgets</string>
     <string name="standby_clock_page">Reloj</string>
     <string name="standby_music_page">Música</string>
     <string name="standby_calendar_page">Calendario</string>
@@ -116,4 +118,101 @@
     <string name="notification_access_grant">Conceder</string>
     <string name="notification_access_required">Activa el acceso a notificaciones en los ajustes de Standby</string>
     <string name="notification_hide_action">Ocultar</string>
+
+    <string name="setting_show_widgets">Mostrar página de widgets</string>
+    <string name="setting_show_widgets_desc">Dos pilas de widgets a la izquierda del reloj</string>
+    <string name="setting_widget_auto_rotate">Rotación inteligente</string>
+    <string name="setting_widget_auto_rotate_desc">Cambia cada pila automáticamente cada 60 s si no se toca</string>
+    <string name="setting_widget_analog_seconds">Segundero en el reloj analógico</string>
+    <string name="setting_widget_analog_seconds_desc">Desactivado ahorra batería y redibujados</string>
+    <string name="setting_widgets_left_stack">Pila izquierda</string>
+    <string name="setting_widgets_right_stack">Pila derecha</string>
+    <string name="widget_name_clock">Reloj</string>
+    <string name="widget_name_calendar">Calendario</string>
+    <string name="widget_name_weather">Clima</string>
+    <string name="widget_name_battery">Batería</string>
+    <string name="widget_name_next_alarm">Próxima alarma</string>
+    <string name="widget_move_up_description">Subir %1$s</string>
+    <string name="widget_move_down_description">Bajar %1$s</string>
+
+    <string name="setting_weather_enabled">Clima con Open-Meteo</string>
+    <string name="setting_weather_privacy">Si lo activas, se envían coordenadas aproximadas (2 decimales) a open-meteo.com.</string>
+    <string name="setting_weather_unit">Unidades de temperatura</string>
+    <string name="temperature_unit_celsius">°C</string>
+    <string name="temperature_unit_fahrenheit">°F</string>
+    <string name="setting_weather_city">Ciudad para el clima</string>
+    <string name="setting_weather_city_unset">Sin configurar · Toca para elegir</string>
+    <string name="setting_weather_city_summary">%1$s (%2$.2f, %3$.2f)</string>
+    <string name="weather_city_dialog_title">Ciudad para el clima</string>
+    <string name="weather_city_dialog_hint">Nombre de la ciudad</string>
+    <string name="weather_city_dialog_search">Guardar</string>
+    <string name="weather_city_dialog_clear">Borrar</string>
+    <string name="weather_city_searching">Buscando ciudad…</string>
+    <string name="weather_city_not_found">No se encontró la ciudad</string>
+    <string name="weather_city_error">No se pudo buscar la ciudad. Comprueba la conexión.</string>
+    <string name="setting_weather_approx_location">Usar ubicación aproximada</string>
+    <string name="setting_weather_approx_location_desc">Coordenadas redondeadas a 2 decimales; si no está disponible, usa la ciudad</string>
+    <string name="location_permission_title">Ubicación aproximada</string>
+    <string name="location_permission_granted">Permiso concedido</string>
+    <string name="location_permission_denied">Permite el acceso aproximado o se usará la ciudad</string>
+    <string name="location_permission_denied_permanently">Permiso bloqueado. Actívalo en los ajustes de la app.</string>
+
+    <string name="widgets_stack_empty">Sin widgets en esta pila</string>
+    <string name="widgets_stack_left_label">Pila izquierda</string>
+    <string name="widgets_stack_right_label">Pila derecha</string>
+    <string name="widgets_stack_indicator">%1$s, widget %2$d de %3$d</string>
+    <string name="widgets_action_next">Siguiente widget</string>
+    <string name="widgets_action_previous">Widget anterior</string>
+
+    <string name="widget_analog_clock_description">Reloj analógico: %1$s</string>
+
+    <string name="widget_calendar_empty">Sin eventos hoy ni mañana</string>
+    <string name="widget_calendar_tomorrow">Mañana</string>
+    <string name="widget_calendar_description_empty">Calendario: %1$s %2$d. Sin eventos hoy ni mañana.</string>
+    <plurals name="widget_calendar_description_events">
+        <item quantity="one">Calendario: %1$s %2$d. %3$d próximo evento. Primero: %4$s.</item>
+        <item quantity="other">Calendario: %1$s %2$d. %3$d próximos eventos. Primero: %4$s.</item>
+    </plurals>
+    <string name="widget_calendar_description_no_permission">Calendario: permiso requerido para mostrar tus próximos eventos.</string>
+
+    <string name="widget_weather_configure">Configura el clima en Ajustes</string>
+    <string name="widget_weather_no_location">Configura una ciudad en Ajustes</string>
+    <string name="widget_weather_loading">Cargando clima…</string>
+    <string name="widget_weather_error">Sin conexión para el clima</string>
+    <string name="widget_weather_open_settings">Abrir ajustes</string>
+    <string name="widget_weather_approximate_location">Tu ubicación</string>
+    <string name="widget_weather_high_low">Máx. %1$s  Mín. %2$s</string>
+    <string name="widget_weather_stale_time">Sin red · %1$s</string>
+    <string name="widget_weather_description">Clima en %1$s: %2$s, %3$s. Máxima %4$s, mínima %5$s.</string>
+    <string name="weather_condition_clear">Despejado</string>
+    <string name="weather_condition_partly_cloudy">Parcialmente nublado</string>
+    <string name="weather_condition_cloudy">Nublado</string>
+    <string name="weather_condition_fog">Niebla</string>
+    <string name="weather_condition_drizzle">Llovizna</string>
+    <string name="weather_condition_rain">Lluvia</string>
+    <string name="weather_condition_freezing_rain">Lluvia helada</string>
+    <string name="weather_condition_snow">Nieve</string>
+    <string name="weather_condition_showers">Chubascos</string>
+    <string name="weather_condition_thunderstorm">Tormenta</string>
+    <string name="weather_condition_unknown">Variable</string>
+
+    <string name="widget_battery_title">Batería</string>
+    <string name="widget_battery_unavailable">Batería no disponible</string>
+    <string name="widget_battery_status_discharging">En batería</string>
+    <string name="widget_battery_status_charging">Cargando</string>
+    <string name="widget_battery_status_charging_ac">Cargando (corriente)</string>
+    <string name="widget_battery_status_charging_usb">Cargando (USB)</string>
+    <string name="widget_battery_status_charging_wireless">Carga inalámbrica</string>
+    <string name="widget_battery_status_charging_dock">Cargando (base)</string>
+    <string name="widget_battery_status_full">Batería completa</string>
+    <string name="widget_battery_status_connected">Conectado</string>
+    <string name="widget_battery_description">Batería del teléfono: %1$d %%, %2$s.</string>
+
+    <string name="widget_alarm_title">Próxima alarma</string>
+    <string name="widget_alarm_today">Hoy</string>
+    <string name="widget_alarm_tomorrow">Mañana</string>
+    <string name="widget_alarm_empty">Sin alarmas</string>
+    <string name="widget_alarm_empty_hint">Próximas 24 horas</string>
+    <string name="widget_alarm_description">Próxima alarma: %1$s a las %2$s.</string>
+    <string name="widget_alarm_description_empty">Próxima alarma: sin alarmas en las próximas 24 horas.</string>
 </resources>

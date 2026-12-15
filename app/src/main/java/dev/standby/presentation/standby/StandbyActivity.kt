@@ -31,6 +31,7 @@ import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.platform.device.StandbyConditionMonitor
 import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
 import dev.standby.presentation.theme.StandbyTheme
+import dev.standby.presentation.settings.MainActivity
 import dev.standby.presentation.standby.music.MusicControlCallbacks
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -95,6 +96,8 @@ class StandbyActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
             val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
+            val batteryStatus by viewModel.batteryStatus.collectAsStateWithLifecycle()
+            val weatherUiState by viewModel.weatherUiState.collectAsStateWithLifecycle()
             val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
             val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
             val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
@@ -118,11 +121,13 @@ class StandbyActivity : ComponentActivity() {
                     },
                 ) {
                     StandbyScreen(
-                        settings = activeSettings,
+                        settings = settings,
                         musicUiState = musicUiState,
                         calendarUiState = calendarUiState,
                         notificationsUiState = notificationsUiState,
                         nextAlarm = nextAlarm,
+                        batteryStatus = batteryStatus,
+                        weatherUiState = weatherUiState,
                         musicCallbacks = MusicControlCallbacks(
                             onPrevious = viewModel::skipToPrevious,
                             onPlayPause = viewModel::playPause,
@@ -130,8 +135,11 @@ class StandbyActivity : ComponentActivity() {
                             onToggleLyrics = viewModel::toggleLyricsMode,
                         ),
                         onMusicPageVisibilityChanged = viewModel::setMusicPageVisible,
+                        onCalendarPageVisibilityChanged = viewModel::setCalendarPageVisible,
+                        onWidgetsVisibilityChanged = viewModel::setWidgetsVisibility,
                         onRequestCalendarPermission = ::requestCalendarPermission,
                         onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
+                        onOpenSettings = ::openStandbySettings,
                         onHideNotification = viewModel::hideNotification,
                     )
                 }
@@ -145,6 +153,7 @@ class StandbyActivity : ComponentActivity() {
         val container = (application as StandbyApp).container
         container.notificationAccessState.refresh()
         container.calendarPermissionState.refresh(this)
+        container.locationPermissionState.refresh(this)
     }
 
     override fun onStop() {
@@ -206,6 +215,19 @@ class StandbyActivity : ComponentActivity() {
                 permissionState.markRequestLaunched()
                 calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
             }
+        }
+    }
+
+    private fun openStandbySettings() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "Could not open Standby settings", error)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied opening Standby settings", error)
         }
     }
 
