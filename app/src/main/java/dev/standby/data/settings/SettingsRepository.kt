@@ -88,6 +88,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setShowMusic(value: Boolean) = set(Keys.showMusic, value)
     suspend fun setLyricsEnabled(value: Boolean) = set(Keys.lyricsEnabled, value)
     suspend fun setShowNotifications(value: Boolean) = set(Keys.showNotifications, value)
+    suspend fun setShowLiveActivities(value: Boolean) = set(Keys.showLiveActivities, value)
 
     suspend fun reset() {
         dataStore.edit { it.clear() }
@@ -138,6 +139,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             showMusic = this[Keys.showMusic] ?: defaults.showMusic,
             lyricsEnabled = this[Keys.lyricsEnabled] ?: defaults.lyricsEnabled,
             showNotifications = this[Keys.showNotifications] ?: defaults.showNotifications,
+            showLiveActivities = this[Keys.showLiveActivities] ?: defaults.showLiveActivities,
         )
     }
 
@@ -173,6 +175,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val showMusic = booleanPreferencesKey("show_music")
         val lyricsEnabled = booleanPreferencesKey("lyrics_enabled")
         val showNotifications = booleanPreferencesKey("show_notifications")
+        val showLiveActivities = booleanPreferencesKey("show_live_activities")
     }
 
     private companion object {

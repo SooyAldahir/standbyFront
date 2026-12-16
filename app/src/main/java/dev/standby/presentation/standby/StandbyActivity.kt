@@ -101,6 +101,8 @@ class StandbyActivity : ComponentActivity() {
             val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
             val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
             val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
+            val liveActivities by viewModel.liveActivities.collectAsStateWithLifecycle()
+            val liveActivityIcons by viewModel.liveActivityIcons.collectAsStateWithLifecycle()
             val activeSettings = settings ?: UserSettings()
             StandbyTheme(
                 settings = activeSettings,
@@ -144,6 +146,10 @@ class StandbyActivity : ComponentActivity() {
                         onClockStyleSelected = viewModel::setClockStyle,
                         onThemeSelected = viewModel::setTheme,
                         onDecodePhoto = viewModel::decodePhoto,
+                        liveActivities = liveActivities,
+                        liveActivityIcons = liveActivityIcons,
+                        onHideLiveActivity = viewModel::hideLiveActivity,
+                        onLiveActivityAction = viewModel::invokeLiveActivityAction,
                     )
                 }
             }

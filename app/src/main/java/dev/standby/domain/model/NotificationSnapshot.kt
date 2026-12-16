@@ -19,6 +19,16 @@ data class NotificationSnapshot(
     val publicText: String?,
     val publicBigText: String?,
     val postTime: Instant,
+    val category: String? = null,
+    val showChronometer: Boolean = false,
+    val chronometerCountDown: Boolean = false,
+    val whenEpochMillis: Long = 0L,
+    val progress: Int = 0,
+    val progressMax: Int = 0,
+    val progressIndeterminate: Boolean = false,
+    val isPromotedOngoing: Boolean = false,
+    val shortCriticalText: String? = null,
+    val actionLabels: List<String> = emptyList(),
 )
 
 enum class NotificationVisibility { Public, Private, Secret }

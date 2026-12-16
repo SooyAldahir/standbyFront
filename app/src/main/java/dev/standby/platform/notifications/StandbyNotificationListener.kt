@@ -5,15 +5,18 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import dev.standby.R
 import dev.standby.StandbyApp
+import dev.standby.data.notifications.LiveActivityRepository
 import dev.standby.data.notifications.NotificationRepository
+import dev.standby.domain.LiveActivityClassifier
 import dev.standby.domain.NotificationMapper
+import dev.standby.domain.model.LiveActivity
+import dev.standby.domain.model.NotificationSnapshot
 import dev.standby.domain.model.StandbyNotification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /** System-bound listener. All notification extraction and icon work runs off the main thread. */
@@ -23,6 +26,8 @@ class StandbyNotificationListener : NotificationListenerService() {
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
     private lateinit var repository: NotificationRepository
+    private lateinit var liveActivityRepository: LiveActivityRepository
+    private lateinit var liveActivityActionInvoker: LiveActivityActionInvoker
     private lateinit var accessState: NotificationAccessState
     private lateinit var displayInfoCache: NotificationDisplayInfoCache
     private val extractor = NotificationSnapshotExtractor()
@@ -33,6 +38,8 @@ class StandbyNotificationListener : NotificationListenerService() {
         super.onCreate()
         val container = (application as StandbyApp).container
         repository = container.notificationRepository
+        liveActivityRepository = container.liveActivityRepository
+        liveActivityActionInvoker = container.liveActivityActionInvoker
         accessState = container.notificationAccessState
         displayInfoCache = container.notificationDisplayInfoCache
 
@@ -41,14 +48,32 @@ class StandbyNotificationListener : NotificationListenerService() {
                 when (event) {
                     Event.LoadActive -> loadActiveNotifications()
                     is Event.Posted -> processPosted(event.notification)
-                    is Event.Removed -> repository.remove(event.key)
-                    Event.Disconnected -> repository.clear()
+                    is Event.Removed -> {
+                        repository.remove(event.key)
+                        liveActivityRepository.remove(event.key)
+                        liveActivityActionInvoker.unregister(event.key)
+                    }
+                    Event.Disconnected -> {
+                        repository.clear()
+                        liveActivityRepository.clear()
+                        liveActivityActionInvoker.clear()
+                    }
+                    Event.ClearLiveActivityActions -> liveActivityActionInvoker.clear()
                 }
             }
         }
         serviceScope.launch {
             repository.enabled.collect { enabled ->
                 if (enabled) enqueue(Event.LoadActive)
+            }
+        }
+        serviceScope.launch {
+            liveActivityRepository.enabled.collect { enabled ->
+                if (enabled) {
+                    enqueue(Event.LoadActive)
+                } else {
+                    enqueue(Event.ClearLiveActivityActions)
+                }
             }
         }
     }
@@ -61,12 +86,12 @@ class StandbyNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!repository.enabled.value) return
+        if (!isAnyConsumerEnabled()) return
         enqueue(Event.Posted(sbn))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (!repository.enabled.value) return
+        if (!isAnyConsumerEnabled()) return
         enqueue(Event.Removed(sbn.key))
     }
 
@@ -83,6 +108,9 @@ class StandbyNotificationListener : NotificationListenerService() {
         super.onDestroy()
     }
 
+    private fun isAnyConsumerEnabled(): Boolean =
+        repository.enabled.value || liveActivityRepository.enabled.value
+
     private fun enqueue(event: Event) {
         if (events.trySend(event).isFailure) {
             Log.w(TAG, "Could not queue notification listener update")
@@ -90,52 +118,142 @@ class StandbyNotificationListener : NotificationListenerService() {
     }
 
     private fun loadActiveNotifications() {
-        if (!listenerConnected || !repository.enabled.value) return
+        val notificationsEnabled = repository.enabled.value
+        val liveActivitiesEnabled = liveActivityRepository.enabled.value
+        if (!listenerConnected || (!notificationsEnabled && !liveActivitiesEnabled)) return
         val active = try {
             activeNotifications?.toList().orEmpty()
         } catch (error: SecurityException) {
             Log.e(TAG, "Android denied access to active notifications", error)
             repository.clear()
+            liveActivityRepository.clear()
+            liveActivityActionInvoker.clear()
             return
         } catch (error: RuntimeException) {
             Log.e(TAG, "Could not read active notifications", error)
             repository.clear()
+            liveActivityRepository.clear()
+            liveActivityActionInvoker.clear()
             return
         }
-        repository.replaceAll(active.mapNotNull(::toStandbyNotification))
+
+        val mappedNotifications = ArrayList<StandbyNotification>()
+        val mappedActivities = ArrayList<LiveActivity>()
+        if (liveActivitiesEnabled) {
+            liveActivityActionInvoker.clear()
+        }
+
+        for (sbn in active) {
+            val extracted = extractSnapshot(sbn) ?: continue
+            var resolvedAppName: String? = null
+
+            if (notificationsEnabled) {
+                val mapped = NotificationMapper.map(
+                    snapshot = extracted,
+                    appName = sbn.packageName,
+                    ownPackageName = packageName,
+                    hiddenContent = getString(R.string.notification_hidden_content),
+                )
+                if (mapped != null) {
+                    val appName = resolvedAppName ?: resolveDisplayInfo(sbn).also { resolvedAppName = it }
+                    mappedNotifications.add(mapped.copy(appName = appName))
+                }
+            }
+
+            if (liveActivitiesEnabled) {
+                val mapped = LiveActivityClassifier.map(
+                    snapshot = extracted,
+                    appName = sbn.packageName,
+                    ownPackageName = packageName,
+                    hiddenContent = getString(R.string.notification_hidden_content),
+                )
+                if (mapped != null) {
+                    val appName = resolvedAppName ?: resolveDisplayInfo(sbn).also { resolvedAppName = it }
+                    liveActivityActionInvoker.register(sbn.key, sbn.notification.actions)
+                    mappedActivities.add(mapped.copy(appName = appName))
+                }
+            }
+        }
+
+        if (notificationsEnabled) {
+            repository.replaceAll(mappedNotifications)
+        }
+        if (liveActivitiesEnabled) {
+            liveActivityRepository.replaceAll(mappedActivities)
+        }
     }
 
     private fun processPosted(sbn: StatusBarNotification) {
-        if (!repository.enabled.value) return
-        val notification = toStandbyNotification(sbn)
-        if (notification == null) {
-            repository.remove(sbn.key)
-        } else {
-            repository.upsert(notification)
-        }
-    }
+        val notificationsEnabled = repository.enabled.value
+        val liveActivitiesEnabled = liveActivityRepository.enabled.value
+        if (!notificationsEnabled && !liveActivitiesEnabled) return
 
-    private fun toStandbyNotification(sbn: StatusBarNotification): StandbyNotification? {
-        return try {
-            val snapshot = extractor.snapshot(sbn)
+        val extracted = extractSnapshot(sbn)
+        if (extracted == null) {
+            if (notificationsEnabled) repository.remove(sbn.key)
+            if (liveActivitiesEnabled) {
+                liveActivityRepository.remove(sbn.key)
+                liveActivityActionInvoker.unregister(sbn.key)
+            }
+            return
+        }
+
+        var resolvedAppName: String? = null
+
+        if (notificationsEnabled) {
             val mapped = NotificationMapper.map(
-                snapshot = snapshot,
+                snapshot = extracted,
                 appName = sbn.packageName,
                 ownPackageName = packageName,
                 hiddenContent = getString(R.string.notification_hidden_content),
-            ) ?: return null
-            val notification = sbn.notification
-            val builderApplicationInfo = extractor.builderApplicationInfo(notification)
-            val appName = displayInfoCache.appName(sbn.packageName, builderApplicationInfo)
-            displayInfoCache.appIcon(sbn.packageName, builderApplicationInfo)
-            mapped.copy(appName = appName)
-        } catch (error: SecurityException) {
-            Log.w(TAG, "Android denied notification data access", error)
-            null
-        } catch (error: RuntimeException) {
-            Log.w(TAG, "Could not extract notification data", error)
-            null
+            )
+            if (mapped == null) {
+                repository.remove(sbn.key)
+            } else {
+                val appName = resolvedAppName ?: resolveDisplayInfo(sbn).also { resolvedAppName = it }
+                repository.upsert(mapped.copy(appName = appName))
+            }
         }
+
+        if (liveActivitiesEnabled) {
+            val mapped = LiveActivityClassifier.map(
+                snapshot = extracted,
+                appName = sbn.packageName,
+                ownPackageName = packageName,
+                hiddenContent = getString(R.string.notification_hidden_content),
+            )
+            if (mapped == null) {
+                liveActivityRepository.remove(sbn.key)
+                liveActivityActionInvoker.unregister(sbn.key)
+            } else {
+                val appName = resolvedAppName ?: resolveDisplayInfo(sbn).also { resolvedAppName = it }
+                liveActivityActionInvoker.register(sbn.key, sbn.notification.actions)
+                liveActivityRepository.upsert(mapped.copy(appName = appName))
+            }
+        }
+    }
+
+    private fun extractSnapshot(sbn: StatusBarNotification): NotificationSnapshot? = try {
+        extractor.snapshot(sbn)
+    } catch (error: SecurityException) {
+        Log.w(TAG, "Android denied notification data access", error)
+        null
+    } catch (error: RuntimeException) {
+        Log.w(TAG, "Could not extract notification data", error)
+        null
+    }
+
+    private fun resolveDisplayInfo(sbn: StatusBarNotification): String = try {
+        val builderApplicationInfo = extractor.builderApplicationInfo(sbn.notification)
+        val appName = displayInfoCache.appName(sbn.packageName, builderApplicationInfo)
+        displayInfoCache.appIcon(sbn.packageName, builderApplicationInfo)
+        appName
+    } catch (error: SecurityException) {
+        Log.w(TAG, "Android denied notification display info access", error)
+        sbn.packageName
+    } catch (error: RuntimeException) {
+        Log.w(TAG, "Could not resolve notification display info", error)
+        sbn.packageName
     }
 
     private sealed interface Event {
@@ -143,6 +261,7 @@ class StandbyNotificationListener : NotificationListenerService() {
         data class Posted(val notification: StatusBarNotification) : Event
         data class Removed(val key: String) : Event
         data object Disconnected : Event
+        data object ClearLiveActivityActions : Event
     }
 
     private companion object {

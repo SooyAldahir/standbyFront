@@ -2,6 +2,7 @@ package dev.standby.platform.notifications
 
 import android.app.Notification
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.service.notification.StatusBarNotification
 import androidx.core.os.BundleCompat
 import dev.standby.domain.model.NotificationSnapshot
@@ -18,6 +19,17 @@ class NotificationSnapshotExtractor {
         val notification = statusBarNotification.notification
         val extras = notification.extras
         val publicVersion = notification.publicVersion
+        val isPromotedOngoing = Build.VERSION.SDK_INT >= 36 &&
+            notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0
+        val shortCriticalText = if (Build.VERSION.SDK_INT >= 36) {
+            notification.shortCriticalText
+        } else {
+            null
+        }
+        val actionLabels = notification.actions
+            ?.map { action -> action.title?.toString().orEmpty() }
+            .orEmpty()
+
         return NotificationSnapshot(
             key = statusBarNotification.key,
             packageName = statusBarNotification.packageName,
@@ -34,6 +46,16 @@ class NotificationSnapshotExtractor {
             publicText = publicVersion?.extras?.charSequence(Notification.EXTRA_TEXT),
             publicBigText = publicVersion?.extras?.charSequence(Notification.EXTRA_BIG_TEXT),
             postTime = Instant.ofEpochMilli(statusBarNotification.postTime),
+            category = notification.category,
+            showChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false),
+            chronometerCountDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false),
+            whenEpochMillis = notification.`when`,
+            progress = extras.getInt(Notification.EXTRA_PROGRESS, 0),
+            progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
+            progressIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
+            isPromotedOngoing = isPromotedOngoing,
+            shortCriticalText = shortCriticalText,
+            actionLabels = actionLabels,
         )
     }
 

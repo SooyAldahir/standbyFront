@@ -181,6 +181,7 @@ class SettingsViewModel(
     fun setShowMusic(value: Boolean) = launch { repository.setShowMusic(value) }
     fun setLyricsEnabled(value: Boolean) = launch { repository.setLyricsEnabled(value) }
     fun setShowNotifications(value: Boolean) = launch { repository.setShowNotifications(value) }
+    fun setShowLiveActivities(value: Boolean) = launch { repository.setShowLiveActivities(value) }
 
     fun reset() = launch {
         citySearchJob?.cancel()

@@ -10,10 +10,16 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.tooling.preview.Preview
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.LiveActivity
+import dev.standby.domain.model.LiveActivityAction
+import dev.standby.domain.model.LiveActivityKind
+import dev.standby.domain.model.LiveProgress
+import dev.standby.domain.model.LiveTimer
 import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.SavedWeatherLocation
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.UserSettings
+import dev.standby.presentation.standby.activities.LiveActivityOverlay
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.calendar.CalendarView
 import dev.standby.presentation.standby.clock.ClockView
@@ -25,6 +31,7 @@ import dev.standby.presentation.standby.notifications.NotificationsView
 import dev.standby.presentation.standby.photos.PhotosView
 import dev.standby.presentation.standby.sample.SampleModuleData
 import dev.standby.presentation.theme.StandbyTheme
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -384,3 +391,91 @@ private fun createPreviewPhoto(): ImageBitmap {
     canvas.drawRect(0f, height * 0.68f, width.toFloat(), height.toFloat(), horizonPaint)
     return bitmap
 }
+
+private const val PREVIEW_ACTIVITY_NOW_MILLIS = 1_760_000_000_000L
+
+private val previewTimerActivity = LiveActivity(
+    key = "preview-timer",
+    packageName = "com.sec.android.app.clockpackage",
+    appName = "Reloj",
+    kind = LiveActivityKind.Timer,
+    title = "Pasta",
+    text = "Temporizador en curso",
+    shortCriticalText = null,
+    timer = LiveTimer(baseEpochMillis = PREVIEW_ACTIVITY_NOW_MILLIS + 245_000L, countDown = true),
+    progress = null,
+    actions = listOf(
+        LiveActivityAction(0, "Pausar"),
+        LiveActivityAction(1, "+1 min"),
+        LiveActivityAction(2, "Detener"),
+    ),
+    postedAt = Instant.ofEpochMilli(PREVIEW_ACTIVITY_NOW_MILLIS),
+)
+
+private val previewNavigationActivity = LiveActivity(
+    key = "preview-nav",
+    packageName = "com.google.android.apps.maps",
+    appName = "Maps",
+    kind = LiveActivityKind.Navigation,
+    title = "Gira a la derecha en Av. Reforma",
+    text = "En 250 m · Llegada estimada 21:45",
+    shortCriticalText = "12 min · 4,8 km",
+    timer = null,
+    progress = null,
+    actions = listOf(LiveActivityAction(0, "Salir de navegación")),
+    postedAt = Instant.ofEpochMilli(PREVIEW_ACTIVITY_NOW_MILLIS),
+)
+
+private val previewDeliveryActivity = LiveActivity(
+    key = "preview-delivery",
+    packageName = "com.example.delivery",
+    appName = "Pedidos",
+    kind = LiveActivityKind.Delivery,
+    title = "Tu pedido está en camino",
+    text = "El repartidor llegará en unos 8 minutos",
+    shortCriticalText = "8 min",
+    timer = null,
+    progress = LiveProgress(current = 3, max = 4, indeterminate = false),
+    actions = listOf(LiveActivityAction(0, "Ver estado")),
+    postedAt = Instant.ofEpochMilli(PREVIEW_ACTIVITY_NOW_MILLIS),
+)
+
+@Composable
+private fun LiveActivityPreviewHost(
+    activity: LiveActivity,
+    nightMode: Boolean = false,
+) {
+    StandbyTheme(autoNightModeActive = nightMode) {
+        LiveActivityOverlay(
+            activities = listOf(activity),
+            isVisible = false,
+            onHide = {},
+            onAction = { _, _ -> },
+            nowOverride = PREVIEW_ACTIVITY_NOW_MILLIS,
+        )
+    }
+}
+
+@Preview(name = "Actividad · Temporizador", widthDp = 891, heightDp = 411)
+@Composable
+private fun LiveActivityTimerPreview() = LiveActivityPreviewHost(previewTimerActivity)
+
+@Preview(name = "Actividad · Temporizador (nocturno)", widthDp = 891, heightDp = 411)
+@Composable
+private fun LiveActivityTimerNightPreview() = LiveActivityPreviewHost(previewTimerActivity, nightMode = true)
+
+@Preview(name = "Actividad · Navegación", widthDp = 891, heightDp = 411)
+@Composable
+private fun LiveActivityNavigationPreview() = LiveActivityPreviewHost(previewNavigationActivity)
+
+@Preview(name = "Actividad · Navegación (nocturno)", widthDp = 891, heightDp = 411)
+@Composable
+private fun LiveActivityNavigationNightPreview() = LiveActivityPreviewHost(previewNavigationActivity, nightMode = true)
+
+@Preview(name = "Actividad · Pedido", widthDp = 891, heightDp = 411)
+@Composable
+private fun LiveActivityDeliveryPreview() = LiveActivityPreviewHost(previewDeliveryActivity)
+
+@Preview(name = "Actividad · Pedido (nocturno)", widthDp = 891, heightDp = 411)
+@Composable
+private fun LiveActivityDeliveryNightPreview() = LiveActivityPreviewHost(previewDeliveryActivity, nightMode = true)

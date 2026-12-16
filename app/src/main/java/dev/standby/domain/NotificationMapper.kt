@@ -23,24 +23,7 @@ object NotificationMapper {
             return null
         }
 
-        val rawTitle = clean(snapshot.title, TITLE_LIMIT)
-        val rawText = clean(snapshot.text, BODY_LIMIT) ?: clean(snapshot.bigText, BODY_LIMIT)
-        val publicTitle = clean(snapshot.publicTitle, TITLE_LIMIT)
-        val publicText = clean(snapshot.publicText, BODY_LIMIT) ?: clean(snapshot.publicBigText, BODY_LIMIT)
-
-        val (title, text) = when (snapshot.visibility) {
-            NotificationVisibility.Public -> rawTitle to rawText
-            NotificationVisibility.Private -> {
-                when {
-                    snapshot.hasPublicVersion && (publicTitle != null || publicText != null) ->
-                        publicTitle to publicText
-                    rawTitle != null || rawText != null -> null to hiddenContent
-                    else -> return null
-                }
-            }
-            NotificationVisibility.Secret -> return null
-        }
-
+        val (title, text) = resolveNotificationContent(snapshot, hiddenContent)
         if (title == null && text == null) return null
 
         return StandbyNotification(
@@ -52,10 +35,33 @@ object NotificationMapper {
             postedAt = snapshot.postTime,
         )
     }
+}
 
-    private fun clean(value: String?, limit: Int): String? =
-        value?.trim()?.takeIf(String::isNotEmpty)?.take(limit)
+internal const val NOTIFICATION_TITLE_LIMIT = 120
+internal const val NOTIFICATION_BODY_LIMIT = 240
 
-    private const val TITLE_LIMIT = 120
-    private const val BODY_LIMIT = 240
+internal fun cleanNotificationText(value: String?, limit: Int): String? =
+    value?.trim()?.takeIf(String::isNotEmpty)?.take(limit)
+
+internal fun resolveNotificationContent(
+    snapshot: NotificationSnapshot,
+    hiddenContent: String,
+): Pair<String?, String?> {
+    val rawTitle = cleanNotificationText(snapshot.title, NOTIFICATION_TITLE_LIMIT)
+    val rawText = cleanNotificationText(snapshot.text, NOTIFICATION_BODY_LIMIT)
+        ?: cleanNotificationText(snapshot.bigText, NOTIFICATION_BODY_LIMIT)
+    val publicTitle = cleanNotificationText(snapshot.publicTitle, NOTIFICATION_TITLE_LIMIT)
+    val publicText = cleanNotificationText(snapshot.publicText, NOTIFICATION_BODY_LIMIT)
+        ?: cleanNotificationText(snapshot.publicBigText, NOTIFICATION_BODY_LIMIT)
+
+    return when (snapshot.visibility) {
+        NotificationVisibility.Public -> rawTitle to rawText
+        NotificationVisibility.Private -> when {
+            snapshot.hasPublicVersion && (publicTitle != null || publicText != null) ->
+                publicTitle to publicText
+            rawTitle != null || rawText != null -> null to hiddenContent
+            else -> null to null
+        }
+        NotificationVisibility.Secret -> null to null
+    }
 }

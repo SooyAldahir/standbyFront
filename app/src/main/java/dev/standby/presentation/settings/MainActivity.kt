@@ -196,6 +196,7 @@ class MainActivity : ComponentActivity() {
                         onShowMusic = viewModel::setShowMusic,
                         onLyricsEnabled = viewModel::setLyricsEnabled,
                         onShowNotifications = viewModel::setShowNotifications,
+                        onShowLiveActivities = viewModel::setShowLiveActivities,
                         onReset = viewModel::reset,
                     )
                 }

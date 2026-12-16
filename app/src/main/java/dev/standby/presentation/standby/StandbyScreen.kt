@@ -44,10 +44,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.standby.R
 import dev.standby.domain.model.BatteryStatus
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.LiveActivity
 import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
+import dev.standby.presentation.standby.activities.LiveActivityOverlay
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.calendar.CalendarView
 import dev.standby.presentation.standby.clock.ClockView
@@ -85,9 +87,18 @@ fun StandbyScreen(
     onClockStyleSelected: ((ClockStyle) -> Unit)? = null,
     onThemeSelected: ((ThemeOption) -> Unit)? = null,
     onDecodePhoto: suspend (uri: String, width: Int, height: Int) -> ImageBitmap? = { _, _, _ -> null },
+    liveActivities: List<LiveActivity> = emptyList(),
+    liveActivityIcons: Map<String, ImageBitmap> = emptyMap(),
+    onHideLiveActivity: (String) -> Unit = {},
+    onLiveActivityAction: (String, Int) -> Unit = { _, _ -> },
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
     var isClockColorPickerOpen by remember { mutableStateOf(false) }
+    val hasLiveActivities = liveActivities.isNotEmpty()
+    var lastNonEmptyActivities by remember { mutableStateOf(liveActivities) }
+    if (hasLiveActivities) {
+        lastNonEmptyActivities = liveActivities
+    }
 
     Box(
         modifier = modifier
@@ -149,7 +160,7 @@ fun StandbyScreen(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 key = { index -> pages[index].name },
-                userScrollEnabled = pages.size > 1 && !isClockColorPickerOpen,
+                userScrollEnabled = pages.size > 1 && !isClockColorPickerOpen && !hasLiveActivities,
             ) { pageIndex ->
                 val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
                 val pageDescription = when (page) {
@@ -221,7 +232,7 @@ fun StandbyScreen(
 
             if (pages.size > 1) {
                 AnimatedVisibility(
-                    visible = showPageIndicator && !isClockColorPickerOpen,
+                    visible = showPageIndicator && !isClockColorPickerOpen && !hasLiveActivities,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     enter = fadeIn(animationSpec = tween(durationMillis = 180)),
                     exit = fadeOut(animationSpec = tween(durationMillis = 620)),
@@ -255,6 +266,21 @@ fun StandbyScreen(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = hasLiveActivities,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(animationSpec = tween(durationMillis = 300)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 300)),
+        ) {
+            LiveActivityOverlay(
+                activities = if (hasLiveActivities) liveActivities else lastNonEmptyActivities,
+                isVisible = hasLiveActivities,
+                onHide = onHideLiveActivity,
+                onAction = onLiveActivityAction,
+                appIcons = liveActivityIcons,
+            )
         }
     }
 }

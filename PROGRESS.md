@@ -197,8 +197,12 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 166/166 (15 nuevos) · `lintDebug` ✅ 0 errores, 6 avisos preexistentes · revisado: sin URIs en logs, bitmaps liberados al ocultar la página, una sola foto no se recarga
 - [ ] **Pendiente:** prueba en el S25 Ultra
 
-**Sprint 7.5 · Actividades en curso**
-- [ ] Temporizadores, cronómetros, navegación y pedidos en curso a pantalla completa, a partir de sus notificaciones fijas
+**Sprint 7.5 · Actividades en curso** (D-023)
+- Diseño y plan aprobados (2026-12-15): `docs/superpowers/specs/2026-12-15-live-activities-design.md` · `docs/superpowers/plans/2026-12-15-live-activities.md`
+- [x] Ronda 1 (Antigravity, 5 tareas): `LiveActivityClassifier` puro, `LiveActivityRepository` en memoria (máx. 5, ocultar por huella), extracción de cronómetro/progreso/categoría/`FLAG_PROMOTED_ONGOING`, `LiveActivityActionInvoker` (PendingIntent solo en memoria), `LiveActivityOverlay` a pantalla completa sobre el pager (Activity y Dream, iconos de app, noche en rojo), ajuste `showLiveActivities` y README/TEST_MATRIX. Verificación: 190/190 tests, lint limpio
+- [x] Ronda 2 (fallo de diseño del Tech Lead): la barra de progreso sola ya no basta, porque las copias de seguridad y descargas que corren mientras carga taparían el reloj. Cuentan `FLAG_PROMOTED_ONGOING`, cronómetro, categoría navegación/cronómetro o Maps; categorías de fondo (`progress`, `service`, `sys`…) excluidas salvo promovidas. Acciones con `ALLOW_IF_VISIBLE` en API 36
+- Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 195/195 (29 nuevos) · `lintDebug` ✅ 0 errores, 6 avisos preexistentes · alcance respetado en ambas rondas
+- [ ] **Pendiente:** prueba en el S25 Ultra (temporizador del Reloj de Samsung, Maps navegando, app de pedidos)
 
 **Sprint 7.6 · Apagado nocturno + widgets de otras apps**
 - [ ] Apagar la pantalla con la habitación a oscuras y encenderla con el movimiento

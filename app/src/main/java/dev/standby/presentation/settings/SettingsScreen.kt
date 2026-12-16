@@ -107,6 +107,7 @@ data class SettingsActions(
     val onShowMusic: (Boolean) -> Unit = {},
     val onLyricsEnabled: (Boolean) -> Unit = {},
     val onShowNotifications: (Boolean) -> Unit = {},
+    val onShowLiveActivities: (Boolean) -> Unit = {},
     val onReset: () -> Unit = {},
 )
 
@@ -476,7 +477,14 @@ private fun SettingsContent(
                     checked = settings.showNotifications,
                     onCheckedChange = actions.onShowNotifications,
                 )
-                if (settings.showNotifications || settings.showMusic) {
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_show_live_activities),
+                    subtitle = stringResource(R.string.setting_show_live_activities_desc),
+                    checked = settings.showLiveActivities,
+                    onCheckedChange = actions.onShowLiveActivities,
+                )
+                if (settings.showNotifications || settings.showMusic || settings.showLiveActivities) {
                     RowDivider()
                     NotificationListenerAccessRow(
                         isGranted = notificationListenerAccessGranted,

@@ -48,4 +48,5 @@ data class UserSettings(
     val showMusic: Boolean = false,
     val lyricsEnabled: Boolean = false,
     val showNotifications: Boolean = false,
+    val showLiveActivities: Boolean = true,
 )

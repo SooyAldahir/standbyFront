@@ -14,6 +14,7 @@ import dev.standby.data.lyrics.LyricsLookupState
 import dev.standby.data.lyrics.LyricsRepository
 import dev.standby.data.media.MediaRepository
 import dev.standby.data.media.MediaRepositoryState
+import dev.standby.data.notifications.LiveActivityRepository
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.settings.SettingsRepository
 import dev.standby.data.weather.WeatherRepository
@@ -22,6 +23,7 @@ import dev.standby.data.weather.WeatherRequest
 import dev.standby.domain.NightModeEvaluator
 import dev.standby.domain.model.BatteryStatus
 import dev.standby.domain.model.ClockStyle
+import dev.standby.domain.model.LiveActivity
 import dev.standby.domain.model.LyricsTrack
 import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.NextAlarm
@@ -36,6 +38,7 @@ import dev.standby.platform.device.BatteryMonitor
 import dev.standby.platform.device.NextAlarmSource
 import dev.standby.platform.location.LocationPermissionState
 import dev.standby.platform.location.LocationPermissionStatus
+import dev.standby.platform.notifications.LiveActivityActionInvoker
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
 import dev.standby.platform.photos.PhotoDecoder
@@ -66,6 +69,8 @@ import java.io.IOException
 class StandbyViewModel(
     private val repository: SettingsRepository,
     private val notificationRepository: NotificationRepository,
+    private val liveActivityRepository: LiveActivityRepository,
+    private val liveActivityActionInvoker: LiveActivityActionInvoker,
     private val notificationAccessState: NotificationAccessState,
     private val notificationDisplayInfoCache: NotificationDisplayInfoCache,
     private val mediaRepository: MediaRepository,
@@ -325,6 +330,19 @@ class StandbyViewModel(
         initialValue = NotificationsUiState(notifications = emptyList(), hasNotificationAccess = false),
     )
 
+    val liveActivities: StateFlow<List<LiveActivity>> = combine(
+        liveActivityRepository.activities,
+        notificationAccessState.granted,
+    ) { activities, hasAccess ->
+        if (hasAccess) activities else emptyList()
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+
+    val liveActivityIcons: StateFlow<Map<String, ImageBitmap>> = notificationDisplayInfoCache.icons
+
     init {
         notificationAccessState.refresh()
         calendarPermissionState.refreshGrantedState()
@@ -332,6 +350,12 @@ class StandbyViewModel(
     }
 
     fun hideNotification(key: String) = notificationRepository.hide(key)
+
+    fun hideLiveActivity(key: String) = liveActivityRepository.hide(key)
+
+    fun invokeLiveActivityAction(key: String, index: Int) {
+        liveActivityActionInvoker.invoke(key, index)
+    }
 
     fun setMusicPageVisible(visible: Boolean) {
         musicPageVisible.value = visible
@@ -460,6 +484,8 @@ class StandbyViewModel(
                 StandbyViewModel(
                     repository = app.container.settingsRepository,
                     notificationRepository = app.container.notificationRepository,
+                    liveActivityRepository = app.container.liveActivityRepository,
+                    liveActivityActionInvoker = app.container.liveActivityActionInvoker,
                     notificationAccessState = app.container.notificationAccessState,
                     notificationDisplayInfoCache = app.container.notificationDisplayInfoCache,
                     mediaRepository = app.container.mediaRepository,

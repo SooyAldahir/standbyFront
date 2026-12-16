@@ -63,6 +63,8 @@
     <string name="setting_lyrics_privacy">Si lo activas, se envían título, artista, álbum y duración a lrclib.net.</string>
     <string name="setting_show_calendar">Calendario</string>
     <string name="setting_show_notifications">Notificaciones</string>
+    <string name="setting_show_live_activities">Actividades en curso</string>
+    <string name="setting_show_live_activities_desc">Temporizadores, navegación y pedidos a pantalla completa. Usa el acceso a notificaciones.</string>
     <string name="setting_reset">Restablecer configuración</string>
 
     <string name="reset_title">¿Restablecer configuración?</string>
@@ -152,6 +154,12 @@
     <string name="notification_access_grant">Conceder</string>
     <string name="notification_access_required">Activa el acceso a notificaciones en los ajustes de Standby</string>
     <string name="notification_hide_action">Ocultar</string>
+
+    <string name="live_activity_hide_action">Ocultar actividad</string>
+    <string name="live_activity_next">Siguiente actividad</string>
+    <string name="live_activity_previous">Actividad anterior</string>
+    <string name="live_activity_indicator">Actividad %1$d de %2$d</string>
+    <string name="live_activity_progress_description">Progreso: %1$d %%</string>
 
     <string name="setting_show_widgets">Mostrar página de widgets</string>
     <string name="setting_show_widgets_desc">Dos pilas de widgets a la izquierda del reloj</string>

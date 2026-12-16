@@ -74,6 +74,7 @@ class StandbyDreamService : DreamService() {
     override fun onDreamingStarted() {
         super.onDreamingStarted()
         val container = (application as StandbyApp).container
+        container.notificationAccessState.refresh()
         container.calendarPermissionState.refreshGrantedState()
         container.locationPermissionState.refreshGrantedState()
         composeHost.onDreamingStarted()
@@ -139,6 +140,8 @@ private fun DreamContent(
     val musicUiState by viewModel.musicUiState.collectAsStateWithLifecycle()
     val calendarUiState by viewModel.calendarUiState.collectAsStateWithLifecycle()
     val notificationsUiState by viewModel.notificationsUiState.collectAsStateWithLifecycle()
+    val liveActivities by viewModel.liveActivities.collectAsStateWithLifecycle()
+    val liveActivityIcons by viewModel.liveActivityIcons.collectAsStateWithLifecycle()
     val conditionUpdates = remember(conditionMonitor) { conditionMonitor.observeUpdates() }
     val update by conditionUpdates.collectAsStateWithLifecycle(
         initialValue = StandbyConditionUpdate(StandbyCondition.Inactive, isInitial = true),
@@ -197,6 +200,10 @@ private fun DreamContent(
                             onClockStyleSelected = viewModel::setClockStyle,
                             onThemeSelected = viewModel::setTheme,
                             onDecodePhoto = viewModel::decodePhoto,
+                            liveActivities = liveActivities,
+                            liveActivityIcons = liveActivityIcons,
+                            onHideLiveActivity = viewModel::hideLiveActivity,
+                            onLiveActivityAction = viewModel::invokeLiveActivityAction,
                         )
                     }
                     if (isPortraitWindow) {

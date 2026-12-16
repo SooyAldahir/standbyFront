@@ -29,7 +29,7 @@ Como las Live Activities de StandBy en iOS: ver en grande, sin desbloquear, cuá
 3. Renderizar las RemoteViews de la app: inviable con calidad y privacidad aceptables. Descartado.
 
 ## Diseño
-- **Clasificación (dominio puro):** una notificación es actividad si es `ongoing`, no es de la propia app, no tiene sesión multimedia, no es resumen de grupo, no es `VISIBILITY_SECRET`, y además cumple al menos una: (a) cronómetro visible, (b) progreso determinado o indeterminado, (c) categoría navegación/cronómetro/progreso, (d) `FLAG_PROMOTED_ONGOING`. Privacidad igual que Notificaciones (privadas → versión pública u "Contenido oculto").
+- **Clasificación (dominio puro):** una notificación es actividad si es `ongoing`, no es de la propia app, no tiene sesión multimedia, no es resumen de grupo, no es `VISIBILITY_SECRET`, y además cumple al menos una: (a) `FLAG_PROMOTED_ONGOING` (API 36, «Live Updates»: cuenta siempre, con o sin progreso), (b) cronómetro visible, (c) categoría navegación o cronómetro, o paquete de Maps. Una barra de progreso **por sí sola no basta** (ronda 2): las copias de seguridad y descargas que corren mientras el teléfono carga taparían el reloj. Las categorías `progress`, `service`, `sys`, `transport`, `status`, `err` y `recommendation` nunca son actividad salvo que sean `FLAG_PROMOTED_ONGOING`. Privacidad igual que Notificaciones (privadas → versión pública u "Contenido oculto").
 - **Modelo:** `LiveActivity(key, packageName, appName, title, text, shortCriticalText, timer: LiveTimer?, progress: LiveProgress?, actions: List<LiveActivityAction>, kind: LiveActivityKind, postedAt)`; `LiveTimer(baseEpochMillis, countDown)`; `LiveProgress(current, max, indeterminate)`; `LiveActivityAction(index, label)`; `kind ∈ {Timer, Navigation, Delivery, Other}`.
 - **Repositorio:** `LiveActivityRepository` en memoria (máx. 5, más reciente primero), con su propio `enabled`; el listener alimenta a ambos repositorios según su `enabled`. Los `PendingIntent` de las acciones quedan en `platform/` (mapa clave → acciones), nunca en dominio.
 - **Acciones:** `PendingIntent.send()` del botón exacto; en API 34+ con `ActivityOptions.setPendingIntentBackgroundActivityStartMode(ALLOWED)` porque Standby está en primer plano. `CanceledException` → se ignora el botón y se registra sin contenido.
@@ -42,7 +42,7 @@ Como las Live Activities de StandBy en iOS: ver en grande, sin desbloquear, cuá
 
 ## Riesgos a validar en el S25 Ultra
 - El temporizador del Reloj de Samsung podría no usar `EXTRA_SHOW_CHRONOMETER`; se revisará con `adb shell dumpsys notification --noredact` durante la prueba (lo hace el Tech Lead, con el permiso del usuario) y, si hace falta, se añade una ronda con lectura del texto.
-- Las apps de reparto en México podrían no usar progreso estándar; mismo procedimiento.
+- Las apps de reparto solo aparecerán si publican «Live Updates» (`FLAG_PROMOTED_ONGOING`) o cronómetro; si una app clave no lo hace, mismo procedimiento (lista blanca específica en una ronda posterior).
 
 ## Criterios de aceptación
 - `assembleDebug`, `assembleRelease`, `testDebugUnitTest`, `lintDebug` en verde, sin avisos nuevos; sin permisos ni dependencias nuevas.

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.standby.data.notifications.LiveActivityRepository
 import dev.standby.data.notifications.NotificationRepository
 import dev.standby.data.calendar.CalendarRepository
 import dev.standby.data.media.MediaRepository
@@ -22,6 +23,7 @@ import dev.standby.platform.device.NextAlarmSource
 import dev.standby.platform.location.ApproximateLocationSource
 import dev.standby.platform.location.LocationPermissionState
 import dev.standby.platform.media.MediaSessionSource
+import dev.standby.platform.notifications.LiveActivityActionInvoker
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
 import dev.standby.platform.photos.PhotoAccess
@@ -43,6 +45,7 @@ class StandbyApp : Application() {
         applicationScope.launch {
             container.settingsRepository.settings.collect { settings ->
                 container.notificationRepository.setEnabled(settings.showNotifications)
+                container.liveActivityRepository.setEnabled(settings.showLiveActivities)
                 if (!settings.weatherEnabled) {
                     container.weatherRepository.clearCache()
                 }
@@ -64,6 +67,8 @@ class AppContainer(context: Context) {
     )
     val chargingActivationScheduler = ChargingActivationScheduler(context)
     val notificationRepository = NotificationRepository()
+    val liveActivityRepository = LiveActivityRepository()
+    val liveActivityActionInvoker = LiveActivityActionInvoker()
     val notificationAccessState = NotificationAccessState(context)
     val notificationDisplayInfoCache = NotificationDisplayInfoCache(context)
     val mediaSessionSource = MediaSessionSource(context)

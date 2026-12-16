@@ -217,4 +217,22 @@ class SettingsRepositoryTest {
             assertEquals(emptyList<String>(), afterReset.photoUris)
         }
     }
+
+    @Test
+    fun liveActivities_defaultTrue_persistsAndResets() = runTest {
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            assertEquals(true, repo.settings.first().showLiveActivities)
+            repo.setShowLiveActivities(false)
+        }
+
+        val reopened = withStore { store -> SettingsRepository(store).settings.first() }
+        assertEquals(false, reopened.showLiveActivities)
+
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            repo.reset()
+            assertEquals(true, repo.settings.first().showLiveActivities)
+        }
+    }
 }
