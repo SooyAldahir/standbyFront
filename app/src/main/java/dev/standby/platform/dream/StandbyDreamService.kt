@@ -260,7 +260,7 @@ private fun DreamContent(
                     Box(Modifier.fillMaxSize()) {
                         ClockView(
                             settings = activeSettings,
-                            isVisible = true,
+                            isVisible = !screenBlanked,
                             nextAlarm = nextAlarm,
                         )
                         DarkScreenBlankOverlay(

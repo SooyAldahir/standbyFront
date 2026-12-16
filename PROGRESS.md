@@ -153,7 +153,16 @@ Cambios respecto al plan del `README.md`, con su motivo:
 
 ### Fase 5 — Pruebas y optimización
 - [ ] 5.1 Matriz funcional del README → lista de casos preparada en `docs/TEST_MATRIX.md`; **pendiente** ejecución en el S25 Ultra
-- [ ] 5.2 Memoria (Profiler), batería, recomposiciones (Layout Inspector), tamaños de pantalla, API 29 frente a la última
+- [~] 5.2 Mediciones del Tech Lead por adb en el S25 Ultra (2026-12-15, build debug, 120 Hz, `gfxinfo`/`meminfo`/`top`):
+  - Reloj Flotante: ~120 fps continuos y ~26 % de CPU mientras se ve. **Problema**
+  - Música reproduciendo: ~95 fps y ~20 % de CPU (onda + karaoke); aceptable mientras se ve
+  - Fotos y Widgets: ~0 % de CPU en reposo; 0–2,5 % de frames lentos (Widgets: 13–14 ms en transiciones, por encima del presupuesto de 8,3 ms a 120 Hz, aceptable en debug)
+  - Memoria: 270–350 MB PSS, mayoría búferes de ventana a 1440p; GPU 33 MB; sin indicios de fuga al cambiar de página
+  - Revisión de código: con la pantalla en negro (7.6A) las páginas siguen "visibles" y se animan bajo la capa negra toda la noche. **Problema**
+  - Ronda de optimización enviada a Antigravity (rama `sprint/5.2-performance`): nada visible en negro, reloj Flotante y pulso de la onda a ~30 fps
+  - Ronda de optimización (Antigravity) verificada: 231/231 tests, lint limpio. Medición posterior en el S25 Ultra: reloj Flotante **~32 fps y ~15 % de CPU** (antes ~120 fps y ~26 %), 0 frames lentos
+  - **Hallazgo:** el sensor de luz del S25 Ultra (STK33F11, bajo la pantalla) no baja de **~4 lux** al taparlo con la mano con Standby encendido (escalones de ~1 lux: 2,97 / 3,98 / 5,00…). Con los umbrales actuales (< 1 lux para el apagado a oscuras, < 3 lux para el modo nocturno automático) el apagado a oscuras no se activa en la prueba y el modo nocturno queda al límite. Pendiente: leer el sensor en una habitación realmente a oscuras y recalibrar
+  - Pendiente: tamaños de pantalla y API 29 (sin dispositivo/emulador disponible)
 
 ### Fase 6 — Entrega
 **Sprint 6.1 · Preparación de la entrega** (D-018)

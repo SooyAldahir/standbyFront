@@ -134,9 +134,12 @@ fun StandbyScreen(
             )
             val lifecycleOwner = LocalLifecycleOwner.current
             val currentOnCalendarVisibility by rememberUpdatedState(onCalendarPageVisibilityChanged)
-            val currentPage = pages.getOrNull(pagerState.currentPage)
-            val targetPage = pages.getOrNull(pagerState.targetPage)
-            val isCalendarPageVisible = currentPage == StandbyPage.Calendar || targetPage == StandbyPage.Calendar
+            val isCalendarPageVisible = isPageVisible(
+                current = pagerState.currentPage,
+                target = pagerState.targetPage,
+                index = pages.indexOf(StandbyPage.Calendar),
+                screenBlanked = screenBlanked,
+            )
 
             DisposableEffect(isCalendarPageVisible, lifecycleOwner) {
                 fun reportCalendarVisibility() {
@@ -173,6 +176,12 @@ fun StandbyScreen(
                 userScrollEnabled = pages.size > 1 && !isClockColorPickerOpen && !hasLiveActivities,
             ) { pageIndex ->
                 val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
+                val pageVisible = isPageVisible(
+                    current = pagerState.currentPage,
+                    target = pagerState.targetPage,
+                    index = pageIndex,
+                    screenBlanked = screenBlanked,
+                )
                 val pageDescription = when (page) {
                     StandbyPage.Widgets -> stringResource(R.string.standby_widgets_page)
                     StandbyPage.Clock -> stringResource(R.string.standby_clock_page)
@@ -193,8 +202,7 @@ fun StandbyScreen(
                             weatherUiState = weatherUiState,
                             batteryStatus = batteryStatus,
                             nextAlarm = nextAlarm,
-                            isVisible = pagerState.currentPage == pageIndex ||
-                                pagerState.targetPage == pageIndex,
+                            isVisible = pageVisible,
                             onVisibilityChanged = onWidgetsVisibilityChanged,
                             onRequestCalendarPermission = onRequestCalendarPermission,
                             onOpenSettings = onOpenSettings,
@@ -203,7 +211,7 @@ fun StandbyScreen(
 
                         StandbyPage.Clock -> ClockView(
                             settings = settings,
-                            isVisible = pagerState.currentPage == pageIndex,
+                            isVisible = pageVisible,
                             nextAlarm = nextAlarm,
                             onClockStyleSelected = onClockStyleSelected,
                             onThemeSelected = onThemeSelected,
@@ -212,8 +220,7 @@ fun StandbyScreen(
 
                         StandbyPage.Photos -> PhotosView(
                             settings = settings,
-                            isVisible = pagerState.currentPage == pageIndex ||
-                                pagerState.targetPage == pageIndex,
+                            isVisible = pageVisible,
                             decode = onDecodePhoto,
                             onOpenSettings = onOpenSettings,
                         )
@@ -223,13 +230,13 @@ fun StandbyScreen(
                             callbacks = musicCallbacks.copy(
                                 onOpenNotificationSettings = onOpenNotificationSettings,
                             ),
-                            isVisible = pagerState.currentPage == pageIndex || pagerState.targetPage == pageIndex,
+                            isVisible = pageVisible,
                             onVisibilityChanged = onMusicPageVisibilityChanged,
                         )
 
                         StandbyPage.Calendar -> CalendarView(
                             state = calendarUiState,
-                            isVisible = pagerState.currentPage == pageIndex,
+                            isVisible = pageVisible,
                             onRequestCalendarPermission = onRequestCalendarPermission,
                         )
 

@@ -2,6 +2,8 @@ package dev.standby.presentation.standby
 
 import dev.standby.domain.model.UserSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VisiblePagesTest {
@@ -72,5 +74,31 @@ class VisiblePagesTest {
             withoutPhotos,
         )
         assertEquals(StandbyPage.Clock, withoutPhotos[initialPageIndex(withoutPhotos)])
+    }
+
+    @Test
+    fun isPageVisible_showsCurrentAndTargetWhenNotBlanked() {
+        assertTrue(isPageVisible(current = 1, target = 1, index = 1, screenBlanked = false))
+        assertFalse(isPageVisible(current = 1, target = 1, index = 0, screenBlanked = false))
+        assertFalse(isPageVisible(current = 1, target = 1, index = 2, screenBlanked = false))
+
+        // While swiping from page 1 toward page 2, both current and target are visible.
+        assertTrue(isPageVisible(current = 1, target = 2, index = 1, screenBlanked = false))
+        assertTrue(isPageVisible(current = 1, target = 2, index = 2, screenBlanked = false))
+        assertFalse(isPageVisible(current = 1, target = 2, index = 0, screenBlanked = false))
+    }
+
+    @Test
+    fun isPageVisible_hidesAllPagesWhenScreenBlanked() {
+        assertFalse(isPageVisible(current = 1, target = 1, index = 1, screenBlanked = true))
+        assertFalse(isPageVisible(current = 1, target = 2, index = 1, screenBlanked = true))
+        assertFalse(isPageVisible(current = 1, target = 2, index = 2, screenBlanked = true))
+        assertFalse(isPageVisible(current = 1, target = 2, index = 0, screenBlanked = true))
+    }
+
+    @Test
+    fun isPageVisible_returnsFalseForNegativeIndex() {
+        assertFalse(isPageVisible(current = 0, target = 0, index = -1, screenBlanked = false))
+        assertFalse(isPageVisible(current = -1, target = -1, index = -1, screenBlanked = false))
     }
 }

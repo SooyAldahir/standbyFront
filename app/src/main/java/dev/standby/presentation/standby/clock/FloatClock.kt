@@ -27,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,9 +45,12 @@ import dev.standby.domain.computeFloatDigitTransform
 import dev.standby.domain.splitFloatClockDigits
 import dev.standby.platform.device.AnimationScaleMonitor
 import dev.standby.presentation.theme.FloatDisplay
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 
 private const val FLOAT_PHASE_WRAP_SECONDS = 3_600f
+private const val FLOAT_TICK_INTERVAL_MS = 33L
+private const val FLOAT_MAX_DELTA_SECONDS = 0.1f
 private const val DIGIT_ENTER_MS = 380
 private const val DIGIT_EXIT_MS = 320
 
@@ -91,10 +93,12 @@ internal fun FloatClock(
         if (!shouldAnimate) return@LaunchedEffect
 
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            var lastNanos = withFrameNanos { it }
+            var lastNanos = System.nanoTime()
             while (true) {
-                val nowNanos = withFrameNanos { it }
-                val deltaSeconds = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                delay(FLOAT_TICK_INTERVAL_MS)
+                val nowNanos = System.nanoTime()
+                val deltaSeconds = ((nowNanos - lastNanos) / 1_000_000_000f)
+                    .coerceIn(0f, FLOAT_MAX_DELTA_SECONDS)
                 lastNanos = nowNanos
                 phaseSeconds.floatValue = (phaseSeconds.floatValue + deltaSeconds) % FLOAT_PHASE_WRAP_SECONDS
             }

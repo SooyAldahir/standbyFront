@@ -696,15 +696,14 @@ private fun WaveformProgressBar(
     LaunchedEffect(isVisible, isPlaying, lifecycleOwner) {
         if (!isVisible || !isPlaying) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            var lastNanos = 0L
+            var lastNanos = System.nanoTime()
             while (true) {
-                withFrameNanos { frameNanos ->
-                    if (lastNanos != 0L) {
-                        val dtSeconds = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                        wavePhase = (wavePhase + dtSeconds * WAVE_ANGULAR_SPEED_RAD_PER_SEC) % TWO_PI
-                    }
-                    lastNanos = frameNanos
-                }
+                delay(WAVE_TICK_INTERVAL_MS)
+                val nowNanos = System.nanoTime()
+                val dtSeconds = ((nowNanos - lastNanos) / 1_000_000_000f)
+                    .coerceIn(0f, WAVE_MAX_DELTA_SECONDS)
+                lastNanos = nowNanos
+                wavePhase = (wavePhase + dtSeconds * WAVE_ANGULAR_SPEED_RAD_PER_SEC) % TWO_PI
             }
         }
     }
@@ -1328,6 +1327,8 @@ private sealed interface MusicContentMode {
 private const val BACKGROUND_SCRIM_ALPHA = 0.60f
 private const val MIN_WAVE_BARS = 24
 private const val MAX_WAVE_BARS = 56
+private const val WAVE_TICK_INTERVAL_MS = 33L
+private const val WAVE_MAX_DELTA_SECONDS = 0.1f
 private const val WAVE_ANGULAR_SPEED_RAD_PER_SEC = 2.6f
 private const val TWO_PI = (2.0 * PI).toFloat()
 
