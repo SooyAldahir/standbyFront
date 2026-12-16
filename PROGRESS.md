@@ -189,7 +189,7 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - Ronda 1 (Antigravity), verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes · `testDebugUnitTest` ❌ 147/148: falla `SolarCalculatorTest.solarPaletteFor_transitionsContinuouslyAcrossEntireDayWithoutJumps` (salto de 17 en R en 5 min al anochecer, ~22:00 en Madrid en junio; el tramo `DuskViolet → SunsetRose` abarca solo 6° de elevación). Ronda 2 enviada a Antigravity
 - [x] Ronda 2 (Antigravity, delegada por el Tech Lead con `agy --print`; el plugin 2.0.0 no es compatible con `agy` 1.5.31): tramos de amanecer y anochecer ampliados (noche profunda desde −18°, violeta→rosa de −10° a 3,5°, etc.) sin cambiar ningún color; 3 tests nuevos de continuidad (Oslo en verano, Madrid en invierno, ecuador en equinoccio) con los umbrales originales. Solo tocó `SolarCalculator.kt` y `SolarCalculatorTest.kt`
 - Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 151/151 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes
-- [ ] **Pendiente:** prueba en el S25 Ultra
+- [x] Prueba en el S25 Ultra (2026-12-15): aprobada por el usuario. **Sprint 7.3 cerrado.**
 
 **Sprint 7.4 · Vista de fotos**
 - [ ] Fotos destacadas o de un álbum elegido, con transición suave y la hora superpuesta (permiso de fotos a demanda)
