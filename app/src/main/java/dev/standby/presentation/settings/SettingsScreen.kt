@@ -1,7 +1,10 @@
 package dev.standby.presentation.settings
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,17 +20,24 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,13 +49,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.standby.R
+import dev.standby.domain.MAX_HOSTED_WIDGETS
+import dev.standby.domain.WidgetStackSide
+import dev.standby.domain.canAddHostedWidget
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.SavedWeatherLocation
 import dev.standby.domain.model.ScreenOffDelay
@@ -56,11 +77,14 @@ import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
 import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.platform.location.LocationPermissionStatus
+import dev.standby.platform.widgets.HostedWidgetSummary
+import dev.standby.platform.widgets.InstalledWidgetProvider
 import dev.standby.presentation.components.ActionRow
 import dev.standby.presentation.components.OptionRow
 import dev.standby.presentation.components.RowDivider
 import dev.standby.presentation.components.SettingsSection
 import dev.standby.presentation.components.SwitchRow
+import dev.standby.presentation.theme.Black
 import dev.standby.presentation.theme.Outline
 import dev.standby.presentation.theme.SectionLabelStyle
 import dev.standby.presentation.theme.StandbyTheme
@@ -93,6 +117,11 @@ data class SettingsActions(
     val onToggleRightWidget: (WidgetType) -> Unit = {},
     val onMoveRightWidgetUp: (WidgetType) -> Unit = {},
     val onMoveRightWidgetDown: (WidgetType) -> Unit = {},
+    val onLoadInstalledWidgetProviders: () -> Unit = {},
+    val onPickHostedWidget: (WidgetStackSide, InstalledWidgetProvider) -> Unit = { _, _ -> },
+    val onMoveHostedWidgetUp: (WidgetStackSide, Int) -> Unit = { _, _ -> },
+    val onMoveHostedWidgetDown: (WidgetStackSide, Int) -> Unit = { _, _ -> },
+    val onRemoveHostedWidget: (WidgetStackSide, Int) -> Unit = { _, _ -> },
     val onWeatherEnabled: (Boolean) -> Unit = {},
     val onWeatherUnit: (TemperatureUnit) -> Unit = {},
     val onWeatherUseApproximateLocation: (Boolean) -> Unit = {},
@@ -127,6 +156,8 @@ fun SettingsScreen(
     locationPermissionStatus: LocationPermissionStatus = LocationPermissionStatus.Denied,
     citySearchState: WeatherCitySearchState = WeatherCitySearchState.Idle,
     lightSensorAvailable: Boolean = true,
+    hostedWidgetSummaries: Map<Int, HostedWidgetSummary> = emptyMap(),
+    installedWidgetsState: InstalledWidgetsState = InstalledWidgetsState.Idle,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (settings != null) {
@@ -141,6 +172,8 @@ fun SettingsScreen(
                 locationPermissionStatus = locationPermissionStatus,
                 citySearchState = citySearchState,
                 lightSensorAvailable = lightSensorAvailable,
+                hostedWidgetSummaries = hostedWidgetSummaries,
+                installedWidgetsState = installedWidgetsState,
             )
         }
     }
@@ -158,10 +191,17 @@ private fun SettingsContent(
     locationPermissionStatus: LocationPermissionStatus,
     citySearchState: WeatherCitySearchState,
     lightSensorAvailable: Boolean,
+    hostedWidgetSummaries: Map<Int, HostedWidgetSummary>,
+    installedWidgetsState: InstalledWidgetsState,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmClearPhotos by rememberSaveable { mutableStateOf(false) }
     var showWeatherCityDialog by rememberSaveable { mutableStateOf(false) }
+    var hostedWidgetPickerSide by rememberSaveable { mutableStateOf<WidgetStackSide?>(null) }
+    val canAddMoreHostedWidgets = canAddHostedWidget(
+        left = settings.leftHostedWidgets,
+        right = settings.rightHostedWidgets,
+    )
     val insets = WindowInsets.safeDrawing.asPaddingValues()
 
     LazyColumn(
@@ -378,17 +418,37 @@ private fun SettingsContent(
                     WidgetStackEditor(
                         title = stringResource(R.string.setting_widgets_left_stack),
                         activeWidgets = settings.leftWidgetStack,
+                        hostedWidgetIds = settings.leftHostedWidgets,
+                        hostedWidgetSummaries = hostedWidgetSummaries,
+                        canAddHosted = canAddMoreHostedWidgets,
                         onToggle = actions.onToggleLeftWidget,
                         onMoveUp = actions.onMoveLeftWidgetUp,
                         onMoveDown = actions.onMoveLeftWidgetDown,
+                        onMoveHostedUp = { id -> actions.onMoveHostedWidgetUp(WidgetStackSide.Left, id) },
+                        onMoveHostedDown = { id -> actions.onMoveHostedWidgetDown(WidgetStackSide.Left, id) },
+                        onRemoveHosted = { id -> actions.onRemoveHostedWidget(WidgetStackSide.Left, id) },
+                        onAddHosted = {
+                            actions.onLoadInstalledWidgetProviders()
+                            hostedWidgetPickerSide = WidgetStackSide.Left
+                        },
                     )
                     RowDivider()
                     WidgetStackEditor(
                         title = stringResource(R.string.setting_widgets_right_stack),
                         activeWidgets = settings.rightWidgetStack,
+                        hostedWidgetIds = settings.rightHostedWidgets,
+                        hostedWidgetSummaries = hostedWidgetSummaries,
+                        canAddHosted = canAddMoreHostedWidgets,
                         onToggle = actions.onToggleRightWidget,
                         onMoveUp = actions.onMoveRightWidgetUp,
                         onMoveDown = actions.onMoveRightWidgetDown,
+                        onMoveHostedUp = { id -> actions.onMoveHostedWidgetUp(WidgetStackSide.Right, id) },
+                        onMoveHostedDown = { id -> actions.onMoveHostedWidgetDown(WidgetStackSide.Right, id) },
+                        onRemoveHosted = { id -> actions.onRemoveHostedWidget(WidgetStackSide.Right, id) },
+                        onAddHosted = {
+                            actions.onLoadInstalledWidgetProviders()
+                            hostedWidgetPickerSide = WidgetStackSide.Right
+                        },
                     )
                     RowDivider()
                     SwitchRow(
@@ -519,6 +579,18 @@ private fun SettingsContent(
         }
     }
 
+    if (hostedWidgetPickerSide != null) {
+        val side = hostedWidgetPickerSide!!
+        HostedWidgetPickerDialog(
+            state = installedWidgetsState,
+            onSelect = { provider ->
+                hostedWidgetPickerSide = null
+                actions.onPickHostedWidget(side, provider)
+            },
+            onDismiss = { hostedWidgetPickerSide = null },
+        )
+    }
+
     if (showWeatherCityDialog) {
         WeatherCityDialog(
             currentLocation = settings.weatherLocation,
@@ -573,9 +645,16 @@ private fun SettingsContent(
 private fun WidgetStackEditor(
     title: String,
     activeWidgets: List<WidgetType>,
+    hostedWidgetIds: List<Int>,
+    hostedWidgetSummaries: Map<Int, HostedWidgetSummary>,
+    canAddHosted: Boolean,
     onToggle: (WidgetType) -> Unit,
     onMoveUp: (WidgetType) -> Unit,
     onMoveDown: (WidgetType) -> Unit,
+    onMoveHostedUp: (Int) -> Unit,
+    onMoveHostedDown: (Int) -> Unit,
+    onRemoveHosted: (Int) -> Unit,
+    onAddHosted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val orderedWidgets = activeWidgets + WidgetType.entries.filterNot { it in activeWidgets }
@@ -649,6 +728,336 @@ private fun WidgetStackEditor(
                     )
                 }
             }
+        }
+
+        Text(
+            text = stringResource(R.string.setting_hosted_widgets_title).uppercase(),
+            style = SectionLabelStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        )
+
+        hostedWidgetIds.forEachIndexed { index, id ->
+            val summary = hostedWidgetSummaries[id]
+            val widgetLabel = summary?.label ?: stringResource(R.string.hosted_widget_unavailable)
+            val appName = summary?.appName?.takeIf { it.isNotBlank() && !it.equals(widgetLabel, ignoreCase = true) }
+            val moveUpDescription = stringResource(R.string.widget_move_up_description, widgetLabel)
+            val moveDownDescription = stringResource(R.string.widget_move_down_description, widgetLabel)
+            val removeDescription = stringResource(R.string.widget_remove_description, widgetLabel)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Black.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (summary?.icon != null) {
+                        Image(
+                            bitmap = summary.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = widgetLabel,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (appName != null) {
+                        Text(
+                            text = appName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { onMoveHostedUp(id) },
+                    enabled = index > 0,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_up),
+                        contentDescription = moveUpDescription,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { onMoveHostedDown(id) },
+                    enabled = index < hostedWidgetIds.lastIndex,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_down),
+                        contentDescription = moveDownDescription,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { onRemoveHosted(id) },
+                    modifier = Modifier.semantics { contentDescription = removeDescription },
+                ) {
+                    CloseGlyph(modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedButton(
+                onClick = onAddHosted,
+                enabled = canAddHosted,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.setting_hosted_widgets_add))
+            }
+            if (!canAddHosted) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.setting_hosted_widgets_limit,
+                        MAX_HOSTED_WIDGETS,
+                        MAX_HOSTED_WIDGETS,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloseGlyph(modifier: Modifier = Modifier) {
+    val color = LocalContentColor.current
+    Canvas(modifier = modifier) {
+        val inset = size.minDimension * 0.22f
+        val stroke = 1.8.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(inset, inset),
+            end = Offset(size.width - inset, size.height - inset),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width - inset, inset),
+            end = Offset(inset, size.height - inset),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+private fun HostedWidgetPickerDialog(
+    state: InstalledWidgetsState,
+    onSelect: (InstalledWidgetProvider) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 520.dp)
+                .heightIn(max = 560.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.hosted_widget_picker_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                ) {
+                    when (state) {
+                        InstalledWidgetsState.Idle,
+                        InstalledWidgetsState.Loading -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                Text(
+                                    text = stringResource(R.string.hosted_widget_picker_loading),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        is InstalledWidgetsState.Ready -> {
+                            if (state.providers.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.hosted_widget_picker_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                                )
+                            } else {
+                                val samsungProviders = state.providers.filter { it.isSamsung }
+                                val otherProviders = state.providers.filterNot { it.isSamsung }
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                ) {
+                                    if (samsungProviders.isNotEmpty()) {
+                                        item(key = "header_samsung") {
+                                            Text(
+                                                text = stringResource(R.string.hosted_widget_picker_samsung).uppercase(),
+                                                style = SectionLabelStyle,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                            )
+                                        }
+                                        items(
+                                            items = samsungProviders,
+                                            key = { "${it.providerInfo.provider.flattenToShortString()}:${it.providerInfo.profile}" },
+                                        ) { provider ->
+                                            InstalledWidgetProviderRow(
+                                                provider = provider,
+                                                onClick = { onSelect(provider) },
+                                            )
+                                        }
+                                    }
+                                    if (otherProviders.isNotEmpty()) {
+                                        if (samsungProviders.isNotEmpty()) {
+                                            item(key = "header_other") {
+                                                Text(
+                                                    text = stringResource(R.string.hosted_widget_picker_other).uppercase(),
+                                                    style = SectionLabelStyle,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(
+                                                        start = 8.dp,
+                                                        end = 8.dp,
+                                                        top = 14.dp,
+                                                        bottom = 8.dp,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                        items(
+                                            items = otherProviders,
+                                            key = { "${it.providerInfo.provider.flattenToShortString()}:${it.providerInfo.profile}" },
+                                        ) { provider ->
+                                            InstalledWidgetProviderRow(
+                                                provider = provider,
+                                                onClick = { onSelect(provider) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstalledWidgetProviderRow(
+    provider: InstalledWidgetProvider,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(88.dp)
+                .height(56.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Black.copy(alpha = 0.45f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val preview = provider.preview
+            val icon = provider.icon
+            when {
+                preview != null -> Image(
+                    bitmap = preview,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp),
+                    contentScale = ContentScale.Fit,
+                )
+
+                icon != null -> Image(
+                    bitmap = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = provider.label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = provider.appName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

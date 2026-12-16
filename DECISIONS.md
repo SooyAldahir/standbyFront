@@ -170,3 +170,9 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
 - **Decisión:** con < 1 lux durante 60 s, capa negra por encima de todo y brillo 0 (Activity) / `isScreenBright = false` (Dream), manteniendo la pantalla encendida; en AMOLED los píxeles negros están apagados. Despierta 10 s en rojo con movimiento (acelerómetro, > 0,6 m/s² en 2 muestras, solo suscrito en negro), toque o actividad nueva/cambiada; > 15 lux durante 3 s despierta del todo. Lógica en una máquina de estados pura; la luz se comparte con el modo nocturno automático. Ajuste `darkScreenOff` (por defecto activado).
 - **Descartado:** apagar el panel y despertar con `ACQUIRE_CAUSES_WAKEUP` (obsoleto, poco fiable en One UI y sale del salvapantallas); `TYPE_SIGNIFICANT_MOTION` (no detecta golpes en la mesita).
 
+## D-025 · Widgets de otras apps con `AppWidgetHost` propio (Sprint 7.6B) — 2026-12-15
+
+- **Contexto:** mostrar en las pilas widgets de otras apps, sobre todo de Samsung, sin permisos runtime nuevos.
+- **Decisión:** `AppWidgetHost` con `HOST_ID = 7601`, que escucha solo con la página de widgets visible y en `STARTED`. Selector propio con `getInstalledProviders()` (Samsung primero), alta con `bindAppWidgetIdIfAllowed`/`ACTION_APPWIDGET_BIND` y configuración del proveedor; todo id no usado se libera. Ids guardados por pila en DataStore, al final de cada pila y reordenables entre sí; máximo 4. De noche, scrim al 85 % y la hora en rojo, porque el contenido ajeno no se puede teñir.
+- **Descartado:** `ACTION_APPWIDGET_PICK` del sistema (pobre en One UI); mezclar el orden con los widgets propios (complejidad sin beneficio claro); imitar los widgets de Samsung con widgets propios (sin acceso a sus datos).
+

@@ -30,6 +30,7 @@ import dev.standby.StandbyApp
 import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.platform.device.StandbyConditionMonitor
 import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
+import dev.standby.platform.widgets.StandbyAppWidgetHost
 import dev.standby.presentation.theme.StandbyTheme
 import dev.standby.presentation.settings.MainActivity
 import dev.standby.presentation.standby.music.MusicControlCallbacks
@@ -41,6 +42,7 @@ class StandbyActivity : ComponentActivity() {
 
     private val viewModel: StandbyViewModel by viewModels { StandbyViewModel.Factory }
     private val conditionMonitor by lazy { StandbyConditionMonitor(applicationContext) }
+    private val widgetHost by lazy { StandbyAppWidgetHost(this) }
     private val openedAutomatically by lazy {
         intent.getBooleanExtra(EXTRA_OPENED_AUTOMATICALLY, false)
     }
@@ -84,6 +86,19 @@ class StandbyActivity : ComponentActivity() {
                     viewModel.screenBlanked.collect { isBlanked ->
                         latestScreenBlanked = isBlanked
                         applyWindowSettings()
+                    }
+                }
+                launch {
+                    try {
+                        viewModel.shouldListenHostedWidgets.collect { shouldListen ->
+                            if (shouldListen) {
+                                widgetHost.startListening()
+                            } else {
+                                widgetHost.stopListening()
+                            }
+                        }
+                    } finally {
+                        widgetHost.stopListening()
                     }
                 }
                 if (openedAutomatically) {
@@ -161,6 +176,7 @@ class StandbyActivity : ComponentActivity() {
                         onLiveActivityAction = viewModel::invokeLiveActivityAction,
                         screenBlanked = screenBlanked,
                         onUserInteraction = viewModel::onUserInteraction,
+                        createHostedWidgetView = widgetHost::createView,
                     )
                 }
             }
@@ -177,12 +193,14 @@ class StandbyActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        widgetHost.stopListening()
         latestScreenBlanked = false
         clearWindowOverrides()
         super.onStop()
     }
 
     override fun onDestroy() {
+        widgetHost.stopListening()
         clearWindowOverrides()
         super.onDestroy()
     }

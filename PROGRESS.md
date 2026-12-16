@@ -215,8 +215,11 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 220/220 (18 nuevos) · `lintDebug` ✅ 6 avisos preexistentes · sin permisos ni dependencias nuevas
 - [ ] **Pendiente:** prueba en el S25 Ultra y ajuste de umbrales (1 lux / 60 s, 10 s, 0,6 m/s²)
 
-**Sprint 7.6B · Widgets de otras apps**
-- [ ] `AppWidgetHost` para mostrar widgets de otras apps en las pilas
+**Sprint 7.6B · Widgets de otras apps** (D-025)
+- Diseño y plan aprobados (2026-12-15, "con los widgets de Samsung"): `docs/superpowers/specs/2026-12-15-app-widgets-design.md` · `docs/superpowers/plans/2026-12-15-app-widgets.md`
+- [x] Implementación (Antigravity, 1 ronda, 5 tareas): `HostedWidgets` puro (ids, límite de 4, Samsung primero), `StandbyAppWidgetHost` (`HOST_ID = 7601`, escucha solo con la página de widgets visible y en `STARTED`, en Activity y Dream), selector propio con vistas previas, alta con bind y configuración desde `MainActivity` liberando ids en cada cancelación, gestión (quitar, reordenar, limpieza de proveedores desinstalados, liberación al restablecer), `HostedWidgetCard` con `AndroidView` y scrim nocturno al 85 % con la hora en rojo, README/TEST_MATRIX
+- Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 228/228 (8 nuevos) · `lintDebug` ✅ 6 avisos preexistentes · sin permisos ni dependencias nuevas
+- [ ] **Pendiente:** prueba en el S25 Ultra con widgets de Samsung (Tiempo, Calendario, Samsung Health…), incluido el salvapantallas
 
 ---
 

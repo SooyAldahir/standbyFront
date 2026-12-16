@@ -16,9 +16,11 @@ import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
+import dev.standby.domain.parseHostedIds
 import dev.standby.domain.parsePhotoUris
 import dev.standby.domain.parseWidgetStack
 import dev.standby.domain.roundCoordinate
+import dev.standby.domain.serializeHostedIds
 import dev.standby.domain.serializePhotoUris
 import dev.standby.domain.serializeWidgetStack
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +62,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setRightWidgetStack(widgets: List<WidgetType>) =
         set(Keys.rightWidgetStack, serializeWidgetStack(widgets))
+
+    suspend fun setLeftHostedWidgets(ids: List<Int>) =
+        set(Keys.leftHostedWidgets, serializeHostedIds(ids))
+
+    suspend fun setRightHostedWidgets(ids: List<Int>) =
+        set(Keys.rightHostedWidgets, serializeHostedIds(ids))
 
     suspend fun setWeatherEnabled(value: Boolean) = set(Keys.weatherEnabled, value)
     suspend fun setWeatherUnit(value: TemperatureUnit) = set(Keys.weatherUnit, value.name)
@@ -130,6 +138,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             widgetAnalogShowSeconds = this[Keys.widgetAnalogShowSeconds] ?: defaults.widgetAnalogShowSeconds,
             leftWidgetStack = this[Keys.leftWidgetStack]?.let(::parseWidgetStack) ?: defaults.leftWidgetStack,
             rightWidgetStack = this[Keys.rightWidgetStack]?.let(::parseWidgetStack) ?: defaults.rightWidgetStack,
+            leftHostedWidgets = parseHostedIds(this[Keys.leftHostedWidgets]),
+            rightHostedWidgets = parseHostedIds(this[Keys.rightHostedWidgets]),
             weatherEnabled = this[Keys.weatherEnabled] ?: defaults.weatherEnabled,
             weatherUnit = enumOrDefault(this[Keys.weatherUnit], defaults.weatherUnit),
             weatherUseApproximateLocation = this[Keys.weatherUseApproximateLocation]
@@ -166,6 +176,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val widgetAnalogShowSeconds = booleanPreferencesKey("widget_analog_show_seconds")
         val leftWidgetStack = stringPreferencesKey("left_widget_stack")
         val rightWidgetStack = stringPreferencesKey("right_widget_stack")
+        val leftHostedWidgets = stringPreferencesKey("left_hosted_widgets")
+        val rightHostedWidgets = stringPreferencesKey("right_hosted_widgets")
         val weatherEnabled = booleanPreferencesKey("weather_enabled")
         val weatherUnit = stringPreferencesKey("weather_unit")
         val weatherUseApproximateLocation = booleanPreferencesKey("weather_use_approximate_location")

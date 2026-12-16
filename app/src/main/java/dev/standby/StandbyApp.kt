@@ -1,6 +1,7 @@
 package dev.standby
 
 import android.app.Application
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -90,4 +91,5 @@ class AppContainer(context: Context) {
     val weatherRepository = WeatherRepository(openMeteoClient, approximateLocationSource)
     val photoAccess = PhotoAccess(context)
     val photoDecoder = PhotoDecoder(context)
+    val appWidgetManager: AppWidgetManager? = AppWidgetManager.getInstance(context)
 }

@@ -1,6 +1,8 @@
 package dev.standby.presentation.settings
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -30,12 +32,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.standby.domain.AutomaticActivationDecider
 import dev.standby.domain.AutomaticActivationState
+import dev.standby.domain.WidgetStackSide
+import dev.standby.domain.canAddHostedWidget
 import dev.standby.StandbyApp
 import dev.standby.platform.device.StandbyConditionMonitor
 import dev.standby.platform.dream.StandbyDreamService
 import dev.standby.platform.calendar.CalendarPermissionStatus
 import dev.standby.platform.location.LocationPermissionStatus
 import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
+import dev.standby.platform.widgets.InstalledWidgetProvider
+import dev.standby.platform.widgets.StandbyAppWidgetHost
 import dev.standby.presentation.standby.StandbyActivity
 import dev.standby.presentation.theme.StandbyTheme
 import kotlinx.coroutines.flow.combine
@@ -48,7 +54,12 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: SettingsViewModel by viewModels { SettingsViewModel.Factory }
     private val conditionMonitor by lazy { StandbyConditionMonitor(applicationContext) }
+    private val widgetHost by lazy { StandbyAppWidgetHost(applicationContext) }
     private var activationState = AutomaticActivationState()
+    private var pendingBindWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var pendingBindSide: WidgetStackSide? = null
+    private var pendingConfigureWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var pendingConfigureSide: WidgetStackSide? = null
     private var screenSaverStatus by mutableStateOf(ScreenSaverStatus.Unknown)
     private var notificationsAllowed by mutableStateOf(false)
     private var notificationListenerAccessGranted by mutableStateOf(false)
@@ -84,8 +95,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val bindWidgetLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val widgetId = pendingBindWidgetId
+        val side = pendingBindSide
+        pendingBindWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingBindSide = null
+        if (widgetId <= 0) return@registerForActivityResult
+        if (result.resultCode == RESULT_OK && side != null) {
+            val info = widgetHost.getProviderInfo(widgetId)
+            if (info == null) {
+                widgetHost.deleteId(widgetId)
+            } else {
+                configureOrCommitHostedWidget(widgetId, side, info)
+            }
+        } else {
+            widgetHost.deleteId(widgetId)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            pendingBindWidgetId = savedInstanceState.getInt(
+                STATE_PENDING_BIND_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID,
+            )
+            pendingBindSide = savedInstanceState.getString(STATE_PENDING_BIND_SIDE)
+                ?.let { name -> WidgetStackSide.entries.firstOrNull { it.name == name } }
+            pendingConfigureWidgetId = savedInstanceState.getInt(
+                STATE_PENDING_CONFIGURE_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID,
+            )
+            pendingConfigureSide = savedInstanceState.getString(STATE_PENDING_CONFIGURE_SIDE)
+                ?.let { name -> WidgetStackSide.entries.firstOrNull { it.name == name } }
+        }
         enableEdgeToEdge()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -121,6 +164,8 @@ class MainActivity : ComponentActivity() {
             StandbyTheme {
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
                 val citySearchState by viewModel.citySearchState.collectAsStateWithLifecycle()
+                val hostedWidgetSummaries by viewModel.hostedWidgetSummaries.collectAsStateWithLifecycle()
+                val installedWidgetsState by viewModel.installedWidgetsState.collectAsStateWithLifecycle()
                 val container = (application as StandbyApp).container
                 val calendarPermissionStatus by container.calendarPermissionState.status.collectAsStateWithLifecycle()
                 val locationPermissionStatus by container.locationPermissionState.status.collectAsStateWithLifecycle()
@@ -168,6 +213,11 @@ class MainActivity : ComponentActivity() {
                         onToggleRightWidget = viewModel::toggleRightWidget,
                         onMoveRightWidgetUp = viewModel::moveRightWidgetUp,
                         onMoveRightWidgetDown = viewModel::moveRightWidgetDown,
+                        onLoadInstalledWidgetProviders = viewModel::loadInstalledWidgetProviders,
+                        onPickHostedWidget = ::startAddHostedWidget,
+                        onMoveHostedWidgetUp = { side, id -> viewModel.moveHostedWidget(side, id, up = true) },
+                        onMoveHostedWidgetDown = { side, id -> viewModel.moveHostedWidget(side, id, up = false) },
+                        onRemoveHostedWidget = viewModel::removeHostedWidget,
                         onWeatherEnabled = viewModel::setWeatherEnabled,
                         onWeatherUnit = viewModel::setWeatherUnit,
                         onWeatherUseApproximateLocation = { enabled ->
@@ -212,9 +262,38 @@ class MainActivity : ComponentActivity() {
                     locationPermissionStatus = locationPermissionStatus,
                     citySearchState = citySearchState,
                     lightSensorAvailable = lightSensorAvailable,
+                    hostedWidgetSummaries = hostedWidgetSummaries,
+                    installedWidgetsState = installedWidgetsState,
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_PENDING_BIND_ID, pendingBindWidgetId)
+        outState.putString(STATE_PENDING_BIND_SIDE, pendingBindSide?.name)
+        outState.putInt(STATE_PENDING_CONFIGURE_ID, pendingConfigureWidgetId)
+        outState.putString(STATE_PENDING_CONFIGURE_SIDE, pendingConfigureSide?.name)
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_CONFIGURE_WIDGET) {
+            val widgetId = pendingConfigureWidgetId
+            val side = pendingConfigureSide
+            pendingConfigureWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingConfigureSide = null
+            if (widgetId > 0) {
+                if (resultCode == RESULT_OK && side != null) {
+                    viewModel.addHostedWidget(side, widgetId)
+                } else {
+                    widgetHost.deleteId(widgetId)
+                }
+            }
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onPostResume() {
@@ -232,7 +311,82 @@ class MainActivity : ComponentActivity() {
         val container = (application as StandbyApp).container
         container.calendarPermissionState.refresh(this)
         container.locationPermissionState.refresh(this)
+        if (pendingBindWidgetId <= 0 && pendingConfigureWidgetId <= 0) {
+            viewModel.pruneHostedWidgets()
+        }
         synchronizeChargingActivationFromUi()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            clearPendingHostedWidgets(deleteAllocated = true)
+        }
+        super.onDestroy()
+    }
+
+    private fun startAddHostedWidget(side: WidgetStackSide, provider: InstalledWidgetProvider) {
+        val current = viewModel.settings.value
+        if (current != null && !canAddHostedWidget(current.leftHostedWidgets, current.rightHostedWidgets)) {
+            return
+        }
+        clearPendingHostedWidgets(deleteAllocated = true)
+        val appWidgetId = widgetHost.allocateId()
+        if (appWidgetId <= 0) return
+
+        if (widgetHost.bindIfAllowed(appWidgetId, provider.providerInfo)) {
+            configureOrCommitHostedWidget(appWidgetId, side, provider.providerInfo)
+            return
+        }
+
+        pendingBindWidgetId = appWidgetId
+        pendingBindSide = side
+        val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.providerInfo.provider)
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, provider.providerInfo.profile)
+        }
+        try {
+            bindWidgetLauncher.launch(bindIntent)
+        } catch (error: ActivityNotFoundException) {
+            Log.e(TAG, "No system dialog available to bind app widget", error)
+            clearPendingHostedWidgets(deleteAllocated = true)
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied launching app widget bind dialog", error)
+            clearPendingHostedWidgets(deleteAllocated = true)
+        } catch (error: RuntimeException) {
+            Log.e(TAG, "Could not launch app widget bind dialog", error)
+            clearPendingHostedWidgets(deleteAllocated = true)
+        }
+    }
+
+    private fun configureOrCommitHostedWidget(
+        appWidgetId: Int,
+        side: WidgetStackSide,
+        info: AppWidgetProviderInfo,
+    ) {
+        if (info.configure != null) {
+            pendingConfigureWidgetId = appWidgetId
+            pendingConfigureSide = side
+            val launched = widgetHost.startConfigureActivity(this, appWidgetId, REQUEST_CONFIGURE_WIDGET)
+            if (!launched) {
+                pendingConfigureWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                pendingConfigureSide = null
+                widgetHost.deleteId(appWidgetId)
+            }
+        } else {
+            viewModel.addHostedWidget(side, appWidgetId)
+        }
+    }
+
+    private fun clearPendingHostedWidgets(deleteAllocated: Boolean) {
+        if (deleteAllocated) {
+            if (pendingBindWidgetId > 0) widgetHost.deleteId(pendingBindWidgetId)
+            if (pendingConfigureWidgetId > 0) widgetHost.deleteId(pendingConfigureWidgetId)
+        }
+        pendingBindWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingBindSide = null
+        pendingConfigureWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingConfigureSide = null
     }
 
     private fun readScreenSaverStatus(): ScreenSaverStatus {
@@ -408,5 +562,10 @@ class MainActivity : ComponentActivity() {
         private const val PERMISSION_PREFS = "permission_requests"
         private const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
         const val EXTRA_REQUEST_CALENDAR_PERMISSION = "dev.standby.extra.REQUEST_CALENDAR_PERMISSION"
+        private const val REQUEST_CONFIGURE_WIDGET = 7602
+        private const val STATE_PENDING_BIND_ID = "pending_bind_widget_id"
+        private const val STATE_PENDING_BIND_SIDE = "pending_bind_widget_side"
+        private const val STATE_PENDING_CONFIGURE_ID = "pending_configure_widget_id"
+        private const val STATE_PENDING_CONFIGURE_SIDE = "pending_configure_widget_side"
     }
 }

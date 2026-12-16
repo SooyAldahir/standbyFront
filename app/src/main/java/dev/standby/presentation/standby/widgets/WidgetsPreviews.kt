@@ -185,6 +185,32 @@ private fun NextAlarmWidgetEmptyPreview() {
     }
 }
 
+@Preview(name = "Widget · Ajeno no disponible", widthDp = 400, heightDp = 360)
+@Composable
+private fun HostedWidgetUnavailablePreview() {
+    WidgetCardPreviewHost {
+        HostedWidgetCard(
+            appWidgetId = 1,
+            createView = { _, _ -> null },
+            isNightMode = false,
+            timeText = "15:08",
+        )
+    }
+}
+
+@Preview(name = "Widget · Ajeno modo nocturno", widthDp = 400, heightDp = 360)
+@Composable
+private fun HostedWidgetNightPreview() {
+    WidgetCardPreviewHost(autoNightModeActive = true) {
+        HostedWidgetCard(
+            appWidgetId = 1,
+            createView = { _, _ -> null },
+            isNightMode = true,
+            timeText = "15:08",
+        )
+    }
+}
+
 @Composable
 private fun WidgetCardPreviewHost(
     autoNightModeActive: Boolean = false,

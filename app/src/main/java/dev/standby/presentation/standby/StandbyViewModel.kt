@@ -225,6 +225,20 @@ class StandbyViewModel(
         initialValue = WeatherUiState.Disabled,
     )
 
+    val shouldListenHostedWidgets: StateFlow<Boolean> = combine(
+        settings.filterNotNull(),
+        widgetsPageVisible,
+    ) { current, isWidgetsVisible ->
+        isWidgetsVisible && current.showWidgets &&
+            (current.leftHostedWidgets.isNotEmpty() || current.rightHostedWidgets.isNotEmpty())
+    }
+        .distinctUntilChanged()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+            initialValue = false,
+        )
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val mediaState: StateFlow<MediaRepositoryState> = settings
         .filterNotNull()

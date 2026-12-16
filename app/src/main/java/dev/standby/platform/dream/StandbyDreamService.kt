@@ -1,5 +1,7 @@
 package dev.standby.platform.dream
 
+import android.appwidget.AppWidgetHostView
+import android.content.Context
 import android.content.res.Configuration
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -16,7 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.standby.StandbyApp
 import dev.standby.domain.DeviceOrientation
 import dev.standby.domain.StandbyCondition
@@ -24,6 +29,7 @@ import dev.standby.domain.StandbyConditionUpdate
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.UserSettings
 import dev.standby.platform.device.StandbyConditionMonitor
+import dev.standby.platform.widgets.StandbyAppWidgetHost
 import dev.standby.presentation.standby.DarkScreenBlankOverlay
 import dev.standby.presentation.standby.StandbyHostSurface
 import dev.standby.presentation.standby.StandbyScreen
@@ -34,10 +40,12 @@ import dev.standby.presentation.theme.StandbyTheme
 import dev.standby.presentation.settings.MainActivity
 import dev.standby.presentation.standby.music.MusicControlCallbacks
 import dev.standby.platform.notifications.NotificationAccessSettingsLauncher
+import kotlinx.coroutines.launch
 
 class StandbyDreamService : DreamService() {
     private lateinit var composeHost: DreamComposeHost
     private lateinit var standbyViewModel: StandbyViewModel
+    private lateinit var widgetHost: StandbyAppWidgetHost
 
     private val conditionMonitor by lazy { StandbyConditionMonitor(applicationContext) }
 
@@ -46,6 +54,22 @@ class StandbyDreamService : DreamService() {
         composeHost = DreamComposeHost(application)
         composeHost.onCreate()
         standbyViewModel = composeHost.getStandbyViewModel()
+        widgetHost = StandbyAppWidgetHost(this)
+        composeHost.lifecycleScope.launch {
+            composeHost.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                try {
+                    standbyViewModel.shouldListenHostedWidgets.collect { shouldListen ->
+                        if (shouldListen) {
+                            widgetHost.startListening()
+                        } else {
+                            widgetHost.stopListening()
+                        }
+                    }
+                } finally {
+                    widgetHost.stopListening()
+                }
+            }
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -67,6 +91,7 @@ class StandbyDreamService : DreamService() {
                 onRequestCalendarPermission = ::openMainActivityForCalendarPermission,
                 onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
                 onOpenSettings = ::openMainActivitySettings,
+                createHostedWidgetView = widgetHost::createView,
             )
         }
         setContentView(composeView)
@@ -82,11 +107,13 @@ class StandbyDreamService : DreamService() {
     }
 
     override fun onDreamingStopped() {
+        widgetHost.stopListening()
         composeHost.onDreamingStopped()
         super.onDreamingStopped()
     }
 
     override fun onDestroy() {
+        widgetHost.stopListening()
         composeHost.onDestroy()
         super.onDestroy()
     }
@@ -132,6 +159,7 @@ private fun DreamContent(
     onRequestCalendarPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenSettings: () -> Unit,
+    createHostedWidgetView: (Context, Int) -> AppWidgetHostView?,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
@@ -210,6 +238,7 @@ private fun DreamContent(
                             onLiveActivityAction = viewModel::invokeLiveActivityAction,
                             screenBlanked = screenBlanked,
                             onUserInteraction = viewModel::onUserInteraction,
+                            createHostedWidgetView = createHostedWidgetView,
                         )
                     }
                     if (isPortraitWindow) {

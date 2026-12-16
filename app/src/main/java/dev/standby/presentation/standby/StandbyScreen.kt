@@ -1,5 +1,7 @@
 package dev.standby.presentation.standby
 
+import android.appwidget.AppWidgetHostView
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -95,6 +97,7 @@ fun StandbyScreen(
     onLiveActivityAction: (String, Int) -> Unit = { _, _ -> },
     screenBlanked: Boolean = false,
     onUserInteraction: () -> Unit = {},
+    createHostedWidgetView: (Context, Int) -> AppWidgetHostView? = { _, _ -> null },
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
     var isClockColorPickerOpen by remember { mutableStateOf(false) }
@@ -195,6 +198,7 @@ fun StandbyScreen(
                             onVisibilityChanged = onWidgetsVisibilityChanged,
                             onRequestCalendarPermission = onRequestCalendarPermission,
                             onOpenSettings = onOpenSettings,
+                            createHostedWidgetView = createHostedWidgetView,
                         )
 
                         StandbyPage.Clock -> ClockView(

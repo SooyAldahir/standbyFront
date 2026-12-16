@@ -178,6 +178,21 @@
     <string name="widget_name_next_alarm">Próxima alarma</string>
     <string name="widget_move_up_description">Subir %1$s</string>
     <string name="widget_move_down_description">Bajar %1$s</string>
+    <string name="widget_remove_description">Quitar %1$s</string>
+    <string name="setting_hosted_widgets_title">Widgets de otras apps</string>
+    <string name="setting_hosted_widgets_add">Añadir widget de otra app</string>
+    <plurals name="setting_hosted_widgets_limit">
+        <item quantity="one">Máximo %1$d widget de otras apps en total</item>
+        <item quantity="other">Máximo %1$d widgets de otras apps en total</item>
+    </plurals>
+    <string name="hosted_widget_picker_title">Añadir widget de otra app</string>
+    <string name="hosted_widget_picker_loading">Cargando widgets…</string>
+    <string name="hosted_widget_picker_empty">No se encontraron widgets instalados</string>
+    <string name="hosted_widget_picker_samsung">Samsung</string>
+    <string name="hosted_widget_picker_other">Otras apps</string>
+    <string name="hosted_widget_unavailable">Widget no disponible</string>
+    <string name="hosted_widget_description">Widget de %1$s</string>
+    <string name="hosted_widget_fallback_description">Widget de otra app</string>
 
     <string name="setting_weather_enabled">Clima con Open-Meteo</string>
     <string name="setting_weather_privacy">Si lo activas, se envían coordenadas aproximadas (2 decimales) a open-meteo.com.</string>

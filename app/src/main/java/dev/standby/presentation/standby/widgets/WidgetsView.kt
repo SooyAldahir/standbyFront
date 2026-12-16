@@ -1,5 +1,7 @@
 package dev.standby.presentation.standby.widgets
 
+import android.appwidget.AppWidgetHostView
+import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -45,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -67,6 +70,7 @@ import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
 import dev.standby.presentation.standby.calendar.CalendarUiState
+import dev.standby.presentation.standby.clock.formatClockTime
 import dev.standby.presentation.standby.rememberCurrentDateTime
 import dev.standby.presentation.theme.Black
 import dev.standby.presentation.theme.LocalStandbyNightMode
@@ -83,6 +87,18 @@ private const val INDICATOR_HIDE_DELAY_MS = 2_000L
 private const val AUTO_ROTATE_INTERVAL_MS = 60_000L
 private const val AUTO_ROTATE_RIGHT_STAGGER_MS = 30_000L
 
+private sealed interface WidgetStackItem {
+    val key: String
+
+    data class BuiltIn(val type: WidgetType) : WidgetStackItem {
+        override val key: String = "builtin_${type.name}"
+    }
+
+    data class Hosted(val appWidgetId: Int) : WidgetStackItem {
+        override val key: String = "hosted_$appWidgetId"
+    }
+}
+
 @Composable
 fun WidgetsView(
     settings: UserSettings,
@@ -96,10 +112,13 @@ fun WidgetsView(
     onVisibilityChanged: (Boolean, Set<WidgetType>) -> Unit = { _, _ -> },
     onRequestCalendarPermission: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    createHostedWidgetView: (Context, Int) -> AppWidgetHostView? = { _, _ -> null },
 ) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val lifecycleOwner = LocalLifecycleOwner.current
     val isInspection = LocalInspectionMode.current
+    val isNightMode = LocalStandbyNightMode.current || settings.clockStyle == ClockStyle.Night
     val currentOnVisibilityChanged by rememberUpdatedState(onVisibilityChanged)
 
     var leftActiveWidgets by remember { mutableStateOf<Set<WidgetType>>(emptySet()) }
@@ -166,46 +185,65 @@ fun WidgetsView(
         )
     }
 
-    val renderWidget: @Composable (WidgetType) -> Unit = { widgetType ->
-        when (widgetType) {
-            WidgetType.Clock -> AnalogClockWidget(
-                state = AnalogClockWidgetState(
-                    hour = analogNow.hour,
-                    minute = analogNow.minute,
-                    second = analogNow.second,
-                    showSeconds = settings.widgetAnalogShowSeconds,
+    val hostedTimeText = formatClockTime(nowMinute.toLocalTime(), use24Hour, locale)
+    val leftItems = remember(settings.leftWidgetStack, settings.leftHostedWidgets) {
+        settings.leftWidgetStack.map(WidgetStackItem::BuiltIn) +
+            settings.leftHostedWidgets.map(WidgetStackItem::Hosted)
+    }
+    val rightItems = remember(settings.rightWidgetStack, settings.rightHostedWidgets) {
+        settings.rightWidgetStack.map(WidgetStackItem::BuiltIn) +
+            settings.rightHostedWidgets.map(WidgetStackItem::Hosted)
+    }
+
+    val renderItem: @Composable (WidgetStackItem) -> Unit = { item ->
+        when (item) {
+            is WidgetStackItem.BuiltIn -> when (item.type) {
+                WidgetType.Clock -> AnalogClockWidget(
+                    state = AnalogClockWidgetState(
+                        hour = analogNow.hour,
+                        minute = analogNow.minute,
+                        second = analogNow.second,
+                        showSeconds = settings.widgetAnalogShowSeconds,
+                        use24Hour = use24Hour,
+                        accentTheme = settings.theme,
+                        isNightStyle = settings.clockStyle == ClockStyle.Night,
+                    ),
+                )
+
+                WidgetType.Calendar -> CalendarWidget(
+                    state = CalendarWidgetState(
+                        today = nowMinute.toLocalDate(),
+                        upcomingEvents = widgetCalendarEvents,
+                        permissionStatus = calendarUiState.permissionStatus,
+                        use24Hour = use24Hour,
+                    ),
+                    onRequestCalendarPermission = onRequestCalendarPermission,
+                )
+
+                WidgetType.Weather -> WeatherWidget(
+                    state = weatherUiState,
                     use24Hour = use24Hour,
-                    accentTheme = settings.theme,
-                    isNightStyle = settings.clockStyle == ClockStyle.Night,
-                ),
-            )
+                    onOpenSettings = onOpenSettings,
+                )
 
-            WidgetType.Calendar -> CalendarWidget(
-                state = CalendarWidgetState(
-                    today = nowMinute.toLocalDate(),
-                    upcomingEvents = widgetCalendarEvents,
-                    permissionStatus = calendarUiState.permissionStatus,
-                    use24Hour = use24Hour,
-                ),
-                onRequestCalendarPermission = onRequestCalendarPermission,
-            )
+                WidgetType.Battery -> BatteryWidget(
+                    state = BatteryWidgetState(status = batteryStatus),
+                )
 
-            WidgetType.Weather -> WeatherWidget(
-                state = weatherUiState,
-                use24Hour = use24Hour,
-                onOpenSettings = onOpenSettings,
-            )
+                WidgetType.NextAlarm -> NextAlarmWidget(
+                    state = NextAlarmWidgetState(
+                        alarm = nextAlarm,
+                        nowMillis = nowMillis,
+                        use24Hour = use24Hour,
+                    ),
+                )
+            }
 
-            WidgetType.Battery -> BatteryWidget(
-                state = BatteryWidgetState(status = batteryStatus),
-            )
-
-            WidgetType.NextAlarm -> NextAlarmWidget(
-                state = NextAlarmWidgetState(
-                    alarm = nextAlarm,
-                    nowMillis = nowMillis,
-                    use24Hour = use24Hour,
-                ),
+            is WidgetStackItem.Hosted -> HostedWidgetCard(
+                appWidgetId = item.appWidgetId,
+                createView = createHostedWidgetView,
+                isNightMode = isNightMode,
+                timeText = hostedTimeText,
             )
         }
     }
@@ -219,27 +257,27 @@ fun WidgetsView(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WidgetStackCard(
-            widgets = settings.leftWidgetStack,
+            items = leftItems,
             stackLabel = stringResource(R.string.widgets_stack_left_label),
             indicatorAlignment = Alignment.CenterStart,
             autoRotateEnabled = settings.widgetAutoRotate,
             initialAutoRotateDelayMs = AUTO_ROTATE_INTERVAL_MS,
             isPageVisible = isVisible,
             onActiveWidgetsChanged = { leftActiveWidgets = it },
-            widgetContent = renderWidget,
+            itemContent = renderItem,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
         )
         WidgetStackCard(
-            widgets = settings.rightWidgetStack,
+            items = rightItems,
             stackLabel = stringResource(R.string.widgets_stack_right_label),
             indicatorAlignment = Alignment.CenterEnd,
             autoRotateEnabled = settings.widgetAutoRotate,
             initialAutoRotateDelayMs = AUTO_ROTATE_INTERVAL_MS + AUTO_ROTATE_RIGHT_STAGGER_MS,
             isPageVisible = isVisible,
             onActiveWidgetsChanged = { rightActiveWidgets = it },
-            widgetContent = renderWidget,
+            itemContent = renderItem,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
@@ -249,14 +287,14 @@ fun WidgetsView(
 
 @Composable
 private fun WidgetStackCard(
-    widgets: List<WidgetType>,
+    items: List<WidgetStackItem>,
     stackLabel: String,
     indicatorAlignment: Alignment,
     autoRotateEnabled: Boolean,
     initialAutoRotateDelayMs: Long,
     isPageVisible: Boolean,
     onActiveWidgetsChanged: (Set<WidgetType>) -> Unit,
-    widgetContent: @Composable (WidgetType) -> Unit,
+    itemContent: @Composable (WidgetStackItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isNightMode = LocalStandbyNightMode.current
@@ -278,7 +316,7 @@ private fun WidgetStackCard(
         color = cardBackgroundColor,
         border = BorderStroke(1.dp, cardBorderColor),
     ) {
-        if (widgets.isEmpty()) {
+        if (items.isEmpty()) {
             LaunchedEffect(Unit) { onActiveWidgetsChanged(emptySet()) }
             val emptyLabel = stringResource(R.string.widgets_stack_empty)
             Box(
@@ -298,16 +336,16 @@ private fun WidgetStackCard(
                 )
             }
         } else {
-            key(widgets) {
+            key(items) {
                 WidgetStackPager(
-                    widgets = widgets,
+                    items = items,
                     stackLabel = stackLabel,
                     indicatorAlignment = indicatorAlignment,
                     autoRotateEnabled = autoRotateEnabled,
                     initialAutoRotateDelayMs = initialAutoRotateDelayMs,
                     isPageVisible = isPageVisible,
                     onActiveWidgetsChanged = onActiveWidgetsChanged,
-                    widgetContent = widgetContent,
+                    itemContent = itemContent,
                 )
             }
         }
@@ -316,16 +354,16 @@ private fun WidgetStackCard(
 
 @Composable
 private fun WidgetStackPager(
-    widgets: List<WidgetType>,
+    items: List<WidgetStackItem>,
     stackLabel: String,
     indicatorAlignment: Alignment,
     autoRotateEnabled: Boolean,
     initialAutoRotateDelayMs: Long,
     isPageVisible: Boolean,
     onActiveWidgetsChanged: (Set<WidgetType>) -> Unit,
-    widgetContent: @Composable (WidgetType) -> Unit,
+    itemContent: @Composable (WidgetStackItem) -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { widgets.size })
+    val pagerState = rememberPagerState(pageCount = { items.size })
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnActiveWidgetsChanged by rememberUpdatedState(onActiveWidgetsChanged)
@@ -342,11 +380,11 @@ private fun WidgetStackPager(
         }
     }
 
-    val activeWidgets by remember(widgets, pagerState) {
+    val activeWidgets by remember(items, pagerState) {
         derivedStateOf {
             buildSet {
-                widgets.getOrNull(pagerState.currentPage)?.let(::add)
-                widgets.getOrNull(pagerState.targetPage)?.let(::add)
+                (items.getOrNull(pagerState.currentPage) as? WidgetStackItem.BuiltIn)?.type?.let(::add)
+                (items.getOrNull(pagerState.targetPage) as? WidgetStackItem.BuiltIn)?.type?.let(::add)
             }
         }
     }
@@ -355,8 +393,8 @@ private fun WidgetStackPager(
         currentOnActiveWidgetsChanged(activeWidgets)
     }
 
-    LaunchedEffect(pagerState.isScrollInProgress, indicatorRequest, widgets.size) {
-        if (widgets.size <= 1) {
+    LaunchedEffect(pagerState.isScrollInProgress, indicatorRequest, items.size) {
+        if (items.size <= 1) {
             showIndicator = false
             return@LaunchedEffect
         }
@@ -373,20 +411,20 @@ private fun WidgetStackPager(
     LaunchedEffect(
         autoRotateEnabled,
         isPageVisible,
-        widgets.size,
+        items.size,
         isTouching,
         interactionCounter,
         lifecycleOwner,
     ) {
-        if (!autoRotateEnabled || !isPageVisible || widgets.size <= 1 || isTouching) {
+        if (!autoRotateEnabled || !isPageVisible || items.size <= 1 || isTouching) {
             return@LaunchedEffect
         }
         val firstWait = if (!touchedWhileVisible) initialAutoRotateDelayMs else AUTO_ROTATE_INTERVAL_MS
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             delay(firstWait)
             while (true) {
-                if (!isTouching && !pagerState.isScrollInProgress && widgets.size > 1) {
-                    val nextIndex = (pagerState.currentPage + 1) % widgets.size
+                if (!isTouching && !pagerState.isScrollInProgress && items.size > 1) {
+                    val nextIndex = (pagerState.currentPage + 1) % items.size
                     pagerState.animateScrollToPage(nextIndex)
                 }
                 delay(AUTO_ROTATE_INTERVAL_MS)
@@ -399,8 +437,8 @@ private fun WidgetStackPager(
     val indicatorDescription = stringResource(
         R.string.widgets_stack_indicator,
         stackLabel,
-        (pagerState.currentPage + 1).coerceIn(1, widgets.size),
-        widgets.size,
+        (pagerState.currentPage + 1).coerceIn(1, items.size),
+        items.size,
     )
 
     val stackModifier = Modifier
@@ -421,10 +459,10 @@ private fun WidgetStackPager(
             }
         }
         .semantics {
-            if (widgets.size > 1) {
+            if (items.size > 1) {
                 customActions = listOf(
                     CustomAccessibilityAction(nextActionLabel) {
-                        val nextPage = (pagerState.currentPage + 1) % widgets.size
+                        val nextPage = (pagerState.currentPage + 1) % items.size
                         touchedWhileVisible = true
                         interactionCounter++
                         indicatorRequest++
@@ -432,7 +470,7 @@ private fun WidgetStackPager(
                         true
                     },
                     CustomAccessibilityAction(previousActionLabel) {
-                        val previousPage = (pagerState.currentPage - 1 + widgets.size) % widgets.size
+                        val previousPage = (pagerState.currentPage - 1 + items.size) % items.size
                         touchedWhileVisible = true
                         interactionCounter++
                         indicatorRequest++
@@ -447,14 +485,14 @@ private fun WidgetStackPager(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
-            key = { index -> widgets[index].name },
-            userScrollEnabled = widgets.size > 1,
+            key = { index -> items[index].key },
+            userScrollEnabled = items.size > 1,
         ) { pageIndex ->
-            val widgetType = widgets.getOrNull(pageIndex) ?: return@VerticalPager
-            widgetContent(widgetType)
+            val item = items.getOrNull(pageIndex) ?: return@VerticalPager
+            itemContent(item)
         }
 
-        if (widgets.size > 1) {
+        if (items.size > 1) {
             AnimatedVisibility(
                 visible = showIndicator,
                 modifier = Modifier
@@ -469,7 +507,7 @@ private fun WidgetStackPager(
                     },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    widgets.indices.forEach { index ->
+                    items.indices.forEach { index ->
                         if (index > 0) Spacer(Modifier.height(6.dp))
                         val isCurrent = index == pagerState.currentPage
                         Box(

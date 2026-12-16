@@ -39,6 +39,8 @@ data class UserSettings(
     val widgetAnalogShowSeconds: Boolean = false,
     val leftWidgetStack: List<WidgetType> = DEFAULT_LEFT_WIDGET_STACK,
     val rightWidgetStack: List<WidgetType> = DEFAULT_RIGHT_WIDGET_STACK,
+    val leftHostedWidgets: List<Int> = emptyList(),
+    val rightHostedWidgets: List<Int> = emptyList(),
     val weatherEnabled: Boolean = false,
     val weatherUnit: TemperatureUnit = TemperatureUnit.Celsius,
     val weatherUseApproximateLocation: Boolean = false,

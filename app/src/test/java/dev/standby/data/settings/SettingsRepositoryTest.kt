@@ -253,4 +253,37 @@ class SettingsRepositoryTest {
             assertEquals(true, repo.settings.first().darkScreenOff)
         }
     }
+
+    @Test
+    fun hostedWidgets_defaultEmpty_persistAndReset() = runTest {
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            val defaults = repo.settings.first()
+            assertEquals(emptyList<Int>(), defaults.leftHostedWidgets)
+            assertEquals(emptyList<Int>(), defaults.rightHostedWidgets)
+
+            repo.setLeftHostedWidgets(listOf(10, 20))
+            repo.setRightHostedWidgets(listOf(30))
+        }
+
+        val reopened = withStore { store -> SettingsRepository(store).settings.first() }
+        assertEquals(listOf(10, 20), reopened.leftHostedWidgets)
+        assertEquals(listOf(30), reopened.rightHostedWidgets)
+
+        withStore { store ->
+            store.edit {
+                it[stringPreferencesKey("left_hosted_widgets")] = "10, bad, 0, -5, 10, 42"
+                it[stringPreferencesKey("right_hosted_widgets")] = " , nope "
+            }
+            val parsed = SettingsRepository(store).settings.first()
+            assertEquals(listOf(10, 42), parsed.leftHostedWidgets)
+            assertEquals(emptyList<Int>(), parsed.rightHostedWidgets)
+
+            val repo = SettingsRepository(store)
+            repo.reset()
+            val afterReset = repo.settings.first()
+            assertEquals(emptyList<Int>(), afterReset.leftHostedWidgets)
+            assertEquals(emptyList<Int>(), afterReset.rightHostedWidgets)
+        }
+    }
 }
