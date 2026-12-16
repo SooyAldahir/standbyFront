@@ -29,6 +29,10 @@ data class NotificationSnapshot(
     val isPromotedOngoing: Boolean = false,
     val shortCriticalText: String? = null,
     val actionLabels: List<String> = emptyList(),
+    val hasSamsungOngoingActivity: Boolean = false,
+    val samsungPrimaryInfo: String? = null,
+    val samsungSecondaryInfo: String? = null,
+    val chronometerFromRemoteView: Boolean = false,
 )
 
 enum class NotificationVisibility { Public, Private, Secret }

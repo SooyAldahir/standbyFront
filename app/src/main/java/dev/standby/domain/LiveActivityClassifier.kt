@@ -49,13 +49,14 @@ object LiveActivityClassifier {
         val isExcludedCategory = snapshot.category in EXCLUDED_CATEGORIES
         val hasActivityCategory = snapshot.category in ACTIVITY_CATEGORIES
         val isMaps = snapshot.packageName == MAPS_PACKAGE
-        val isActivity = snapshot.isPromotedOngoing ||
+        val isPromotedOrSamsung = snapshot.isPromotedOngoing || snapshot.hasSamsungOngoingActivity
+        val isActivity = isPromotedOrSamsung ||
             (!isExcludedCategory && (timer != null || hasActivityCategory || isMaps))
         if (!isActivity) {
             return null
         }
 
-        val (title, text) = resolveNotificationContent(snapshot, hiddenContent)
+        val (title, text) = resolveLiveActivityContent(snapshot, hiddenContent)
         val shortCriticalText = if (snapshot.visibility == NotificationVisibility.Public) {
             cleanNotificationText(snapshot.shortCriticalText, SHORT_CRITICAL_TEXT_LIMIT)
         } else {
@@ -72,7 +73,7 @@ object LiveActivityClassifier {
                 LiveActivityKind.Navigation
             timer != null || snapshot.category == CATEGORY_STOPWATCH ->
                 LiveActivityKind.Timer
-            snapshot.isPromotedOngoing && progress != null ->
+            isPromotedOrSamsung && progress != null ->
                 LiveActivityKind.Delivery
             else -> LiveActivityKind.Other
         }
@@ -90,6 +91,31 @@ object LiveActivityClassifier {
             actions = actions,
             postedAt = snapshot.postTime,
         )
+    }
+
+    private fun resolveLiveActivityContent(
+        snapshot: NotificationSnapshot,
+        hiddenContent: String,
+    ): Pair<String?, String?> {
+        val rawTitle = cleanNotificationText(snapshot.title, NOTIFICATION_TITLE_LIMIT)
+            ?: cleanNotificationText(snapshot.samsungPrimaryInfo, NOTIFICATION_TITLE_LIMIT)
+        val rawText = cleanNotificationText(snapshot.text, NOTIFICATION_BODY_LIMIT)
+            ?: cleanNotificationText(snapshot.bigText, NOTIFICATION_BODY_LIMIT)
+            ?: cleanNotificationText(snapshot.samsungSecondaryInfo, NOTIFICATION_BODY_LIMIT)
+        val publicTitle = cleanNotificationText(snapshot.publicTitle, NOTIFICATION_TITLE_LIMIT)
+        val publicText = cleanNotificationText(snapshot.publicText, NOTIFICATION_BODY_LIMIT)
+            ?: cleanNotificationText(snapshot.publicBigText, NOTIFICATION_BODY_LIMIT)
+
+        return when (snapshot.visibility) {
+            NotificationVisibility.Public -> rawTitle to rawText
+            NotificationVisibility.Private -> when {
+                snapshot.hasPublicVersion && (publicTitle != null || publicText != null) ->
+                    publicTitle to publicText
+                rawTitle != null || rawText != null -> null to hiddenContent
+                else -> null to null
+            }
+            NotificationVisibility.Secret -> null to null
+        }
     }
 
     private const val MAPS_PACKAGE = "com.google.android.apps.maps"

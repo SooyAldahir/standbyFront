@@ -7,6 +7,7 @@ import dev.standby.domain.model.NotificationSnapshot
 import dev.standby.domain.model.NotificationVisibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
@@ -163,6 +164,113 @@ class LiveActivityClassifierTest {
         assertEquals(LiveActivityKind.Navigation, a!!.kind)
     }
 
+    @Test
+    fun samsungTimer_withChronometer_isTimer() {
+        val a = map(
+            snapshot(
+                packageName = "com.sec.android.app.clockpackage",
+                hasSamsungOngoingActivity = true,
+                showChronometer = true,
+                chronometerCountDown = true,
+                whenEpochMillis = 90_000L,
+                chronometerFromRemoteView = true,
+                title = "Temporizador",
+                text = null,
+                samsungPrimaryInfo = "Temporizador",
+                samsungSecondaryInfo = "5 m / 8:33 p.m.",
+            ),
+        )
+        assertNotNull(a)
+        assertEquals(LiveActivityKind.Timer, a!!.kind)
+        assertEquals("Temporizador", a.title)
+        assertEquals("5 m / 8:33 p.m.", a.text)
+        assertEquals(LiveTimer(90_000L, true), a.timer)
+    }
+
+    @Test
+    fun samsungWithoutChronometer_isOther_withSecondaryInfo() {
+        val a = map(
+            snapshot(
+                hasSamsungOngoingActivity = true,
+                showChronometer = false,
+                title = null,
+                text = null,
+                samsungPrimaryInfo = "Temporizador",
+                samsungSecondaryInfo = "5 m / 8:33 p.m.",
+            ),
+        )
+        assertNotNull(a)
+        assertEquals(LiveActivityKind.Other, a!!.kind)
+        assertEquals("Temporizador", a.title)
+        assertEquals("5 m / 8:33 p.m.", a.text)
+        assertNull(a.timer)
+    }
+
+    @Test
+    fun samsungGroupSummary_isIgnored() {
+        assertNull(map(snapshot(isGroupSummary = true, hasSamsungOngoingActivity = true)))
+    }
+
+    @Test
+    fun samsungExcludedCategory_stillActivity() {
+        val a = map(snapshot(category = "service", hasSamsungOngoingActivity = true))
+        assertNotNull(a)
+        assertEquals(LiveActivityKind.Other, a!!.kind)
+    }
+
+    @Test
+    fun samsungTitleFallback_usesPrimaryInfo() {
+        val fromNull = map(
+            snapshot(
+                hasSamsungOngoingActivity = true,
+                title = null,
+                samsungPrimaryInfo = "Cronómetro",
+            ),
+        )
+        assertEquals("Cronómetro", fromNull!!.title)
+
+        val fromBlank = map(
+            snapshot(
+                hasSamsungOngoingActivity = true,
+                title = "   ",
+                samsungPrimaryInfo = "Cronómetro",
+            ),
+        )
+        assertEquals("Cronómetro", fromBlank!!.title)
+    }
+
+    @Test
+    fun samsungPrivate_hidesSecondaryInfo() {
+        val a = map(
+            snapshot(
+                visibility = NotificationVisibility.Private,
+                hasPublicVersion = false,
+                hasSamsungOngoingActivity = true,
+                title = null,
+                text = null,
+                samsungPrimaryInfo = null,
+                samsungSecondaryInfo = "5 m / 8:33 p.m.",
+            ),
+        )
+        assertNotNull(a)
+        assertNull(a!!.title)
+        assertEquals(HIDDEN, a.text)
+    }
+
+    @Test
+    fun samsungWithProgress_isDelivery() {
+        val a = map(
+            snapshot(
+                hasSamsungOngoingActivity = true,
+                progress = 2,
+                progressMax = 4,
+            ),
+        )
+        assertNotNull(a)
+        assertEquals(LiveActivityKind.Delivery, a!!.kind)
+        assertEquals(0.5f, a.progress!!.fraction)
+    }
+
     private fun map(snapshot: NotificationSnapshot) =
         LiveActivityClassifier.map(
             snapshot = snapshot,
@@ -197,6 +305,10 @@ class LiveActivityClassifierTest {
         isPromotedOngoing: Boolean = false,
         shortCriticalText: String? = null,
         actionLabels: List<String> = emptyList(),
+        hasSamsungOngoingActivity: Boolean = false,
+        samsungPrimaryInfo: String? = null,
+        samsungSecondaryInfo: String? = null,
+        chronometerFromRemoteView: Boolean = false,
     ) = NotificationSnapshot(
         key = key,
         packageName = packageName,
@@ -223,6 +335,10 @@ class LiveActivityClassifierTest {
         isPromotedOngoing = isPromotedOngoing,
         shortCriticalText = shortCriticalText,
         actionLabels = actionLabels,
+        hasSamsungOngoingActivity = hasSamsungOngoingActivity,
+        samsungPrimaryInfo = samsungPrimaryInfo,
+        samsungSecondaryInfo = samsungSecondaryInfo,
+        chronometerFromRemoteView = chronometerFromRemoteView,
     )
 
     private companion object {

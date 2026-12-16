@@ -12,6 +12,7 @@ import dev.standby.domain.NotificationMapper
 import dev.standby.domain.model.LiveActivity
 import dev.standby.domain.model.NotificationSnapshot
 import dev.standby.domain.model.StandbyNotification
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,7 +118,7 @@ class StandbyNotificationListener : NotificationListenerService() {
         }
     }
 
-    private fun loadActiveNotifications() {
+    private suspend fun loadActiveNotifications() {
         val notificationsEnabled = repository.enabled.value
         val liveActivitiesEnabled = liveActivityRepository.enabled.value
         if (!listenerConnected || (!notificationsEnabled && !liveActivitiesEnabled)) return
@@ -183,7 +184,7 @@ class StandbyNotificationListener : NotificationListenerService() {
         }
     }
 
-    private fun processPosted(sbn: StatusBarNotification) {
+    private suspend fun processPosted(sbn: StatusBarNotification) {
         val notificationsEnabled = repository.enabled.value
         val liveActivitiesEnabled = liveActivityRepository.enabled.value
         if (!notificationsEnabled && !liveActivitiesEnabled) return
@@ -233,8 +234,10 @@ class StandbyNotificationListener : NotificationListenerService() {
         }
     }
 
-    private fun extractSnapshot(sbn: StatusBarNotification): NotificationSnapshot? = try {
-        extractor.snapshot(sbn)
+    private suspend fun extractSnapshot(sbn: StatusBarNotification): NotificationSnapshot? = try {
+        extractor.snapshot(applicationContext, sbn)
+    } catch (error: CancellationException) {
+        throw error
     } catch (error: SecurityException) {
         Log.w(TAG, "Android denied notification data access", error)
         null

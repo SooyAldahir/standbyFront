@@ -47,3 +47,14 @@ Como las Live Activities de StandBy en iOS: ver en grande, sin desbloquear, cuá
 ## Criterios de aceptación
 - `assembleDebug`, `assembleRelease`, `testDebugUnitTest`, `lintDebug` en verde, sin avisos nuevos; sin permisos ni dependencias nuevas.
 - En dispositivo: un temporizador aparece a pantalla completa con la cuenta atrás; Maps con navegación activa aparece; al terminar vuelve a la página anterior; ocultar funciona; los botones Pausar/Parar actúan en la app de origen.
+
+## Ronda 3 · Formato Now Bar de Samsung (2026-12-15)
+
+Prueba en el S25 Ultra: el temporizador del Reloj de Samsung no aparece. Su notificación (`dumpsys notification --noredact`) no trae `showChronometer`, categoría ni `FLAG_PROMOTED_ONGOING`; usa extras propios de One UI:
+`android.ongoingActivityNoti.style` (Integer), `android.ongoingActivityNoti.nowbarPrimaryInfo` ("Temporizador"), `android.ongoingActivityNoti.secondaryInfo` ("5 m / 8:33 p.m."), `android.ongoingActivityNoti.chronometerRemoteView` (RemoteViews con el `Chronometer`, tag `android.ongoingActivityNoti.chronometerRemoteViewTag`), además de acciones normales ("Cancelar", "Pausar"). El resumen de grupo (`GROUP_SUMMARY`) trae el mismo `style` pero sin contenido y ya se descarta.
+
+Decisión:
+- Una notificación con `android.ongoingActivityNoti.style` cuenta como actividad igual que `FLAG_PROMOTED_ONGOING` (también cubre apps de terceros integradas en la Now Bar).
+- Título: `EXTRA_TITLE` y, si falta, `nowbarPrimaryInfo`; texto: `EXTRA_TEXT` y, si falta, `secondaryInfo` (mismas reglas de privacidad).
+- Contador: en `platform/`, se aplica la `chronometerRemoteView` fuera de pantalla (`RemoteViews.apply` en el hilo principal, sin añadirla a ninguna ventana), se localiza el primer `Chronometer` y se leen `base` (reloj `elapsedRealtime`) e `isCountDown`, convertidos a epoch (`base - elapsedRealtime() + currentTimeMillis()`). Si falla, sin contador: se muestran título y `secondaryInfo`.
+- Tipo: con contador → `Timer`; sin contador → `Other`.
