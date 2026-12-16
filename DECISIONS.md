@@ -141,3 +141,14 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
   3. **Persistencia de las pilas y R8:** cada pila (`leftWidgetStack`, `rightWidgetStack`) se guarda en DataStore como lista de nombres de `WidgetType` separados por comas (p. ej. `Clock,NextAlarm,Battery`). El parseo (`parseWidgetStack`) ignora nombres desconocidos o vacíos y elimina duplicados conservando el orden; una cadena vacía explícita representa una pila vaciada por el usuario (muestra un estado vacío discreto), mientras que la ausencia de clave usa las pilas por defecto. Se añaden reglas `-keep enum` en `app/proguard-rules.pro` para `WidgetType` y `TemperatureUnit` (continuando D-018).
   4. **Batería solo del teléfono (sin dispositivos Bluetooth):** `BatteryMonitor` observa el broadcast sticky `ACTION_BATTERY_CHANGED` en un `callbackFlow` con `awaitClose` y mapea porcentaje y fuente de carga (`EXTRA_PLUGGED`/`EXTRA_STATUS`) sin permisos adicionales. Se excluyen auriculares, relojes y accesorios Bluetooth porque exigirían el permiso runtime `BLUETOOTH_CONNECT` (Android 12+) y dependen de metadatos específicos de cada perfil/fabricante.
 - **Descartado:** activar el clima por defecto o enviar coordenadas exactas sin redondear; usar Google Play Services (`FusedLocationProviderClient`) o Retrofit/OkHttp; persistir pronósticos en disco; solicitar `ACCESS_FINE_LOCATION` o `BLUETOOTH_CONNECT`.
+
+## D-021 · Relojes Solar y Flotante, cambio de estilo por gesto y paleta de 12 acentos (Sprint 7.3) — 2026-12-15
+
+- **Contexto:** acercar los estilos de reloj a StandBy de iOS sin dependencias nuevas ni permisos nuevos, y sin coste de batería apreciable en uso nocturno prolongado.
+- **Decisión:**
+  1. **Gestos como en iOS:** deslizar en vertical sobre el reloj recorre los estilos (`VerticalPager`, persistido al asentarse la página); la pulsación larga abre el selector de color. Sustituye a la idea inicial de "deslizar hacia arriba para cambiar el color". El estilo `Night` queda fuera del ciclo y del selector (es rojo fijo).
+  2. **Solar:** posición del sol calculada localmente (algoritmo NOAA en `domain/`, testeado). Coordenadas: las de la ciudad guardada del clima si existen; si no, longitud aproximada por la zona horaria. No pide ubicación ni hace red. Paleta oscurecida para AMOLED, recalculada como máximo una vez por minuto.
+  3. **Flotante:** fuente Fredoka variable (OFL, ~160 KB, licencia en `docs/licenses/`). La animación solo escribe en `graphicsLayer`, se detiene si la página no es visible, fuera de `STARTED` o con la escala de animaciones a 0.
+  4. **Acentos:** `ThemeOption` pasa de 4 a 12 valores; los nombres existentes (`Mono`, `Amber`, `Ice`, `Mint`) se conservan, así que las preferencias guardadas siguen siendo válidas (regla `-keep` de D-018).
+- **Descartado:** pedir ubicación para el estilo Solar; animar el Flotante con estado leído en composición; un selector de color dentro de Ajustes solamente.
+

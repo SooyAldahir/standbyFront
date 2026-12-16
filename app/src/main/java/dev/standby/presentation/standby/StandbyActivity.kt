@@ -141,6 +141,8 @@ class StandbyActivity : ComponentActivity() {
                         onOpenNotificationSettings = { NotificationAccessSettingsLauncher.open(this) },
                         onOpenSettings = ::openStandbySettings,
                         onHideNotification = viewModel::hideNotification,
+                        onClockStyleSelected = viewModel::setClockStyle,
+                        onThemeSelected = viewModel::setTheme,
                     )
                 }
             }

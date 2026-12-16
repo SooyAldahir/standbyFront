@@ -42,7 +42,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.standby.R
 import dev.standby.domain.model.BatteryStatus
+import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.NextAlarm
+import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
 import dev.standby.presentation.standby.calendar.CalendarUiState
@@ -78,8 +80,11 @@ fun StandbyScreen(
     onMusicPageVisibilityChanged: (Boolean) -> Unit = {},
     onCalendarPageVisibilityChanged: (Boolean) -> Unit = {},
     onWidgetsVisibilityChanged: (Boolean, Set<WidgetType>) -> Unit = { _, _ -> },
+    onClockStyleSelected: ((ClockStyle) -> Unit)? = null,
+    onThemeSelected: ((ThemeOption) -> Unit)? = null,
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
+    var isClockColorPickerOpen by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -141,7 +146,7 @@ fun StandbyScreen(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 key = { index -> pages[index].name },
-                userScrollEnabled = pages.size > 1,
+                userScrollEnabled = pages.size > 1 && !isClockColorPickerOpen,
             ) { pageIndex ->
                 val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
                 val pageDescription = when (page) {
@@ -174,6 +179,9 @@ fun StandbyScreen(
                             settings = settings,
                             isVisible = pagerState.currentPage == pageIndex,
                             nextAlarm = nextAlarm,
+                            onClockStyleSelected = onClockStyleSelected,
+                            onThemeSelected = onThemeSelected,
+                            onColorPickerVisibleChanged = { isClockColorPickerOpen = it },
                         )
 
                         StandbyPage.Music -> MusicView(
@@ -201,7 +209,7 @@ fun StandbyScreen(
 
             if (pages.size > 1) {
                 AnimatedVisibility(
-                    visible = showPageIndicator,
+                    visible = showPageIndicator && !isClockColorPickerOpen,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     enter = fadeIn(animationSpec = tween(durationMillis = 180)),
                     exit = fadeOut(animationSpec = tween(durationMillis = 620)),

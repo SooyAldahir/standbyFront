@@ -153,10 +153,31 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun newClockStylesAndThemes_persistAcrossInstances() = runTest {
+        val stylesToVerify = listOf(ClockStyle.Solar, ClockStyle.Float)
+        for (style in stylesToVerify) {
+            withStore { store ->
+                SettingsRepository(store).setClockStyle(style)
+            }
+            val reopened = withStore { store -> SettingsRepository(store).settings.first() }
+            assertEquals(style, reopened.clockStyle)
+        }
+
+        for (theme in ThemeOption.entries) {
+            withStore { store ->
+                SettingsRepository(store).setTheme(theme)
+            }
+            val reopened = withStore { store -> SettingsRepository(store).settings.first() }
+            assertEquals(theme, reopened.theme)
+        }
+    }
+
+    @Test
     fun unknownEnumNamesAndStackEntries_fallBackGracefully() = runTest {
         withStore { store ->
             store.edit {
                 it[stringPreferencesKey("clock_style")] = "RemovedStyle"
+                it[stringPreferencesKey("theme")] = "RemovedColor"
                 it[stringPreferencesKey("screen_off_delay")] = "RemovedDelay"
                 it[stringPreferencesKey("weather_unit")] = "Kelvin"
                 it[stringPreferencesKey("left_widget_stack")] = "Clock,UnknownWidget,Clock,Battery"
@@ -164,6 +185,7 @@ class SettingsRepositoryTest {
             }
             val settings = SettingsRepository(store).settings.first()
             assertEquals(UserSettings().clockStyle, settings.clockStyle)
+            assertEquals(UserSettings().theme, settings.theme)
             assertEquals(UserSettings().screenOffDelay, settings.screenOffDelay)
             assertEquals(TemperatureUnit.Celsius, settings.weatherUnit)
             assertEquals(listOf(WidgetType.Clock, WidgetType.Battery), settings.leftWidgetStack)

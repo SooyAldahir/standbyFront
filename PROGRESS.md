@@ -182,9 +182,14 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - Verificación (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · sin avisos `w:` de Kotlin ni avisos de R8 · `testDebugUnitTest` ✅ 132/132 (21 nuevos: `WidgetStackCodecTest`, `WeatherMapperTest`, `WeatherRepositoryTest`, `BatteryStatusMapperTest`, `AnalogClockAnglesTest`, `WidgetCalendarFilterTest`, más nuevos casos en `VisiblePagesTest`, `NextAlarmFormatterTest` y `SettingsRepositoryTest`) · `lintDebug` ✅ 0 errores, 0 avisos nuevos (6 avisos preexistentes de manifest/dependencias)
 - [ ] **Pendiente:** prueba en el S25 Ultra
 
-**Sprint 7.3 · Relojes solar y flotante + color deslizando hacia arriba**
-- [ ] Estilo "Solar" (degradado según la posición del sol) y "Flotante" (números grandes redondeados)
-- [ ] Deslizar hacia arriba sobre el reloj para cambiar el color, como en iOS
+**Sprint 7.3 · Relojes solar y flotante + cambio de estilo y color** (D-021)
+- [x] Estilo "Solar": degradado y halo según la posición real del sol (`SolarCalculator` puro, NOAA), con la ubicación guardada del clima o aproximación por zona horaria; recalculado como máximo una vez por minuto y sustituido por negro AMOLED en modo nocturno
+- [x] Estilo "Flotante": cifras grandes redondeadas (Fredoka, OFL) con deriva suave por cifra en `graphicsLayer` (sin recomposición por frame), detenida fuera de pantalla y con "Quitar animaciones" (`AnimationScaleMonitor`)
+- [x] Deslizar en vertical sobre el reloj cambia de estilo (`VerticalPager` con indicador de puntos), como en iOS; pulsación larga abre el selector de color (12 acentos) con acciones de accesibilidad
+- Ronda 1 (Antigravity), verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes · `testDebugUnitTest` ❌ 147/148: falla `SolarCalculatorTest.solarPaletteFor_transitionsContinuouslyAcrossEntireDayWithoutJumps` (salto de 17 en R en 5 min al anochecer, ~22:00 en Madrid en junio; el tramo `DuskViolet → SunsetRose` abarca solo 6° de elevación). Ronda 2 enviada a Antigravity
+- [x] Ronda 2 (Antigravity, delegada por el Tech Lead con `agy --print`; el plugin 2.0.0 no es compatible con `agy` 1.5.31): tramos de amanecer y anochecer ampliados (noche profunda desde −18°, violeta→rosa de −10° a 3,5°, etc.) sin cambiar ningún color; 3 tests nuevos de continuidad (Oslo en verano, Madrid en invierno, ecuador en equinoccio) con los umbrales originales. Solo tocó `SolarCalculator.kt` y `SolarCalculatorTest.kt`
+- Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 151/151 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes
+- [ ] **Pendiente:** prueba en el S25 Ultra
 
 **Sprint 7.4 · Vista de fotos**
 - [ ] Fotos destacadas o de un álbum elegido, con transición suave y la hora superpuesta (permiso de fotos a demanda)

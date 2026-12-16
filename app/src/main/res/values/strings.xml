@@ -65,12 +65,30 @@
     <string name="clock_style_bold">Números grandes</string>
     <string name="clock_style_elegant">Elegante</string>
     <string name="clock_style_date">Con fecha</string>
+    <string name="clock_style_solar">Solar</string>
+    <string name="clock_style_float">Flotante</string>
     <string name="clock_style_night">Nocturno</string>
 
     <string name="theme_mono">Blanco</string>
+    <string name="theme_red">Rojo</string>
+    <string name="theme_orange">Naranja</string>
     <string name="theme_amber">Ámbar</string>
-    <string name="theme_ice">Azul hielo</string>
+    <string name="theme_yellow">Amarillo</string>
+    <string name="theme_green">Verde</string>
     <string name="theme_mint">Menta</string>
+    <string name="theme_teal">Turquesa</string>
+    <string name="theme_ice">Azul hielo</string>
+    <string name="theme_blue">Azul</string>
+    <string name="theme_purple">Morado</string>
+    <string name="theme_pink">Rosa</string>
+
+    <string name="clock_action_change_color">Cambiar color</string>
+    <string name="clock_action_next_style">Estilo siguiente</string>
+    <string name="clock_action_previous_style">Estilo anterior</string>
+    <string name="clock_style_indicator">Estilo %1$d de %2$d: %3$s</string>
+    <string name="clock_color_picker_title">Color del reloj</string>
+    <string name="clock_color_picker_night_hint">Modo nocturno activo</string>
+    <string name="clock_color_picker_dismiss">Cerrar selector de color</string>
 
     <string name="standby_page_indicator">Página %1$d de %2$d</string>
     <string name="standby_widgets_page">Widgets</string>

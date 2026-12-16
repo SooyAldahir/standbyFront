@@ -1,5 +1,6 @@
 package dev.standby.presentation.standby
 
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
@@ -26,6 +27,7 @@ import dev.standby.domain.model.MediaInfo
 import dev.standby.domain.model.NextAlarm
 import dev.standby.domain.model.SavedWeatherLocation
 import dev.standby.domain.model.TemperatureUnit
+import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
 import dev.standby.platform.calendar.CalendarPermissionState
@@ -57,6 +59,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.IOException
 
 class StandbyViewModel(
     private val repository: SettingsRepository,
@@ -344,6 +348,26 @@ class StandbyViewModel(
         lyricsModePreferred.value = !lyricsModePreferred.value
     }
 
+    fun setClockStyle(style: ClockStyle) {
+        viewModelScope.launch {
+            try {
+                repository.setClockStyle(style)
+            } catch (error: IOException) {
+                Log.e(TAG, "Could not persist clock style", error)
+            }
+        }
+    }
+
+    fun setTheme(theme: ThemeOption) {
+        viewModelScope.launch {
+            try {
+                repository.setTheme(theme)
+            } catch (error: IOException) {
+                Log.e(TAG, "Could not persist clock theme", error)
+            }
+        }
+    }
+
     fun playPause() = mediaRepository.playPause()
     fun skipToPrevious() = mediaRepository.skipToPrevious()
     fun skipToNext() = mediaRepository.skipToNext()
@@ -423,6 +447,8 @@ class StandbyViewModel(
     )
 
     companion object {
+        private const val TAG = "StandbyViewModel"
+
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as StandbyApp

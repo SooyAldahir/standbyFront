@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.NextAlarm
+import dev.standby.domain.model.SavedWeatherLocation
+import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.UserSettings
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.calendar.CalendarView
@@ -17,8 +19,11 @@ import dev.standby.presentation.standby.sample.SampleModuleData
 import dev.standby.presentation.theme.StandbyTheme
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 private val previewTime = LocalDateTime.of(2026, 11, 22, 21, 8)
+private val previewSolarLocation = SavedWeatherLocation("Madrid", 40.42, -3.70)
+private val previewSolarZone: ZoneId = ZoneOffset.ofHours(1)
 private val previewTomorrowAlarm = NextAlarm(
     triggerAtMillis = LocalDateTime.of(2026, 11, 23, 7, 0)
         .atZone(ZoneId.systemDefault())
@@ -29,16 +34,28 @@ private val previewTomorrowAlarm = NextAlarm(
 @Composable
 private fun ClockPreview(
     style: ClockStyle,
+    theme: ThemeOption = ThemeOption.Mono,
     nextAlarm: NextAlarm? = null,
     autoNightModeActive: Boolean = false,
+    now: LocalDateTime = previewTime,
+    zoneId: ZoneId? = null,
+    weatherLocation: SavedWeatherLocation? = null,
+    initialColorPickerOpen: Boolean = false,
 ) {
-    val settings = UserSettings(clockStyle = style)
+    val settings = UserSettings(
+        clockStyle = style,
+        theme = theme,
+        weatherLocation = weatherLocation,
+    )
     StandbyTheme(settings, autoNightModeActive = autoNightModeActive) {
         ClockView(
             settings = settings,
             isVisible = false,
             nextAlarm = nextAlarm,
-            nowOverride = previewTime,
+            nowOverride = now,
+            zoneIdOverride = zoneId,
+            reducedMotionOverride = true,
+            initialColorPickerOpen = initialColorPickerOpen,
         )
     }
 }
@@ -82,6 +99,75 @@ private fun NightClockLandscapePreview() = ClockPreview(ClockStyle.Night)
 @Preview(name = "Night · 16:9", widthDp = 800, heightDp = 450)
 @Composable
 private fun NightClockWidePreview() = ClockPreview(ClockStyle.Night)
+
+@Preview(name = "Solar · amanecer", widthDp = 891, heightDp = 411)
+@Composable
+private fun SolarSunriseClockPreview() = ClockPreview(
+    style = ClockStyle.Solar,
+    now = LocalDateTime.of(2026, 3, 20, 7, 22),
+    zoneId = previewSolarZone,
+    weatherLocation = previewSolarLocation,
+)
+
+@Preview(name = "Solar · día", widthDp = 891, heightDp = 411)
+@Composable
+private fun SolarDayClockPreview() = ClockPreview(
+    style = ClockStyle.Solar,
+    now = LocalDateTime.of(2026, 3, 20, 13, 30),
+    zoneId = previewSolarZone,
+    weatherLocation = previewSolarLocation,
+)
+
+@Preview(name = "Solar · atardecer", widthDp = 891, heightDp = 411)
+@Composable
+private fun SolarSunsetClockPreview() = ClockPreview(
+    style = ClockStyle.Solar,
+    now = LocalDateTime.of(2026, 3, 20, 19, 25),
+    zoneId = previewSolarZone,
+    weatherLocation = previewSolarLocation,
+)
+
+@Preview(name = "Solar · noche", widthDp = 891, heightDp = 411)
+@Composable
+private fun SolarNightClockPreview() = ClockPreview(
+    style = ClockStyle.Solar,
+    now = LocalDateTime.of(2026, 3, 20, 23, 30),
+    zoneId = previewSolarZone,
+    weatherLocation = previewSolarLocation,
+)
+
+@Preview(name = "Solar · modo nocturno", widthDp = 891, heightDp = 411)
+@Composable
+private fun SolarAutoNightModeClockPreview() = ClockPreview(
+    style = ClockStyle.Solar,
+    autoNightModeActive = true,
+    now = LocalDateTime.of(2026, 3, 20, 13, 30),
+    zoneId = previewSolarZone,
+    weatherLocation = previewSolarLocation,
+)
+
+@Preview(name = "Flotante · normal", widthDp = 891, heightDp = 411)
+@Composable
+private fun FloatClockNormalPreview() = ClockPreview(
+    style = ClockStyle.Float,
+    theme = ThemeOption.Orange,
+)
+
+@Preview(name = "Flotante · nocturno", widthDp = 891, heightDp = 411)
+@Composable
+private fun FloatClockNightPreview() = ClockPreview(
+    style = ClockStyle.Float,
+    theme = ThemeOption.Orange,
+    autoNightModeActive = true,
+)
+
+@Preview(name = "Selector de color · Reloj", widthDp = 891, heightDp = 411)
+@Composable
+private fun ClockColorPickerPreview() = ClockPreview(
+    style = ClockStyle.Float,
+    theme = ThemeOption.Teal,
+    initialColorPickerOpen = true,
+)
 
 @Preview(name = "Reloj con alarma · 19.5:9", widthDp = 891, heightDp = 411)
 @Composable

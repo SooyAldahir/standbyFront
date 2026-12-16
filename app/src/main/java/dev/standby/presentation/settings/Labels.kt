@@ -22,15 +22,25 @@ fun ClockStyle.labelRes(): Int = when (this) {
     ClockStyle.Bold -> R.string.clock_style_bold
     ClockStyle.Elegant -> R.string.clock_style_elegant
     ClockStyle.DateFocused -> R.string.clock_style_date
+    ClockStyle.Solar -> R.string.clock_style_solar
+    ClockStyle.Float -> R.string.clock_style_float
     ClockStyle.Night -> R.string.clock_style_night
 }
 
 @StringRes
 fun ThemeOption.labelRes(): Int = when (this) {
     ThemeOption.Mono -> R.string.theme_mono
+    ThemeOption.Red -> R.string.theme_red
+    ThemeOption.Orange -> R.string.theme_orange
     ThemeOption.Amber -> R.string.theme_amber
-    ThemeOption.Ice -> R.string.theme_ice
+    ThemeOption.Yellow -> R.string.theme_yellow
+    ThemeOption.Green -> R.string.theme_green
     ThemeOption.Mint -> R.string.theme_mint
+    ThemeOption.Teal -> R.string.theme_teal
+    ThemeOption.Ice -> R.string.theme_ice
+    ThemeOption.Blue -> R.string.theme_blue
+    ThemeOption.Purple -> R.string.theme_purple
+    ThemeOption.Pink -> R.string.theme_pink
 }
 
 @StringRes

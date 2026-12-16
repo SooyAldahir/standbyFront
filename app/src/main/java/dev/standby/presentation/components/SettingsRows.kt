@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -140,10 +143,12 @@ fun <T> OptionRow(
     options: List<T>,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    optionBadge: (@Composable (T) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button) { open = true }
@@ -151,6 +156,10 @@ fun <T> OptionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RowText(title, subtitle = null, modifier = Modifier.weight(1f))
+        if (optionBadge != null) {
+            optionBadge(selected)
+            Spacer(Modifier.width(8.dp))
+        }
         Text(
             label(selected),
             style = MaterialTheme.typography.bodyLarge,
@@ -162,7 +171,11 @@ fun <T> OptionRow(
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
-                Column(Modifier.selectableGroup()) {
+                Column(
+                    modifier = Modifier
+                        .selectableGroup()
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     options.forEach { option ->
                         Row(
                             modifier = Modifier
@@ -179,6 +192,10 @@ fun <T> OptionRow(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = option == selected, onClick = null)
+                            if (optionBadge != null) {
+                                Spacer(Modifier.width(12.dp))
+                                optionBadge(option)
+                            }
                             Text(label(option), Modifier.padding(start = 12.dp))
                         }
                     }

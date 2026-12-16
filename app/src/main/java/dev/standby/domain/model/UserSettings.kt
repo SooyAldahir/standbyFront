@@ -2,10 +2,23 @@ package dev.standby.domain.model
 
 enum class TimeFormat { System, H12, H24 }
 
-enum class ClockStyle { Minimal, Bold, Elegant, DateFocused, Night }
+enum class ClockStyle { Minimal, Bold, Elegant, DateFocused, Solar, Float, Night }
 
-/** General accent applied to Standby text. The Night clock style always overrides it with red. */
-enum class ThemeOption { Mono, Amber, Ice, Mint }
+/** General accent applied to the Standby clock. Night mode always overrides it with red. */
+enum class ThemeOption {
+    Mono,
+    Red,
+    Orange,
+    Amber,
+    Yellow,
+    Green,
+    Mint,
+    Teal,
+    Ice,
+    Blue,
+    Purple,
+    Pink,
+}
 
 enum class ScreenOffDelay { Never, Minutes30, Hour1, Hours2 }
 

@@ -194,6 +194,8 @@ private fun DreamContent(
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             onOpenSettings = onOpenSettings,
                             onHideNotification = viewModel::hideNotification,
+                            onClockStyleSelected = viewModel::setClockStyle,
+                            onThemeSelected = viewModel::setTheme,
                         )
                     }
                     if (isPortraitWindow) {

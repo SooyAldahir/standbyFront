@@ -24,6 +24,18 @@ val Inter = FontFamily(
 /** Serif display font for the "Elegant" clock style. */
 val SerifDisplay = FontFamily(Font(R.font.dm_serif_display, FontWeight.Normal))
 
+/** Rounded display font (Fredoka, SIL OFL) for the "Float" clock style. */
+val FloatDisplay = FontFamily(
+    Font(
+        resId = R.font.fredoka_variable,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(700),
+            FontVariation.width(106f),
+        ),
+    ),
+)
+
 private val base = Typography()
 
 val StandbyTypography = Typography(
