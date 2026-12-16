@@ -16,8 +16,10 @@ import dev.standby.domain.model.ThemeOption
 import dev.standby.domain.model.TimeFormat
 import dev.standby.domain.model.UserSettings
 import dev.standby.domain.model.WidgetType
+import dev.standby.domain.parsePhotoUris
 import dev.standby.domain.parseWidgetStack
 import dev.standby.domain.roundCoordinate
+import dev.standby.domain.serializePhotoUris
 import dev.standby.domain.serializeWidgetStack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -81,6 +83,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun setShowCalendar(value: Boolean) = set(Keys.showCalendar, value)
+    suspend fun setShowPhotos(value: Boolean) = set(Keys.showPhotos, value)
+    suspend fun setPhotoUris(uris: List<String>) = set(Keys.photoUris, serializePhotoUris(uris))
     suspend fun setShowMusic(value: Boolean) = set(Keys.showMusic, value)
     suspend fun setLyricsEnabled(value: Boolean) = set(Keys.lyricsEnabled, value)
     suspend fun setShowNotifications(value: Boolean) = set(Keys.showNotifications, value)
@@ -129,6 +133,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 ?: defaults.weatherUseApproximateLocation,
             weatherLocation = weatherLocation,
             showCalendar = this[Keys.showCalendar] ?: defaults.showCalendar,
+            showPhotos = this[Keys.showPhotos] ?: defaults.showPhotos,
+            photoUris = parsePhotoUris(this[Keys.photoUris]),
             showMusic = this[Keys.showMusic] ?: defaults.showMusic,
             lyricsEnabled = this[Keys.lyricsEnabled] ?: defaults.lyricsEnabled,
             showNotifications = this[Keys.showNotifications] ?: defaults.showNotifications,
@@ -162,6 +168,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val weatherLatitude = doublePreferencesKey("weather_latitude")
         val weatherLongitude = doublePreferencesKey("weather_longitude")
         val showCalendar = booleanPreferencesKey("show_calendar")
+        val showPhotos = booleanPreferencesKey("show_photos")
+        val photoUris = stringPreferencesKey("photo_uris")
         val showMusic = booleanPreferencesKey("show_music")
         val lyricsEnabled = booleanPreferencesKey("lyrics_enabled")
         val showNotifications = booleanPreferencesKey("show_notifications")

@@ -191,8 +191,11 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 151/151 · `lintDebug` ✅ 0 errores, 6 avisos preexistentes
 - [x] Prueba en el S25 Ultra (2026-12-15): aprobada por el usuario. **Sprint 7.3 cerrado.**
 
-**Sprint 7.4 · Vista de fotos**
-- [ ] Fotos destacadas o de un álbum elegido, con transición suave y la hora superpuesta (permiso de fotos a demanda)
+**Sprint 7.4 · Página de Fotos**
+- Diseño aprobado por el usuario (2026-12-15): fotos elegidas con el selector de Android (hasta 50, sin permisos, permiso persistente por URI), pase cada 30 s con fundido, hora abajo a la izquierda, noche casi negra con la hora en roja. Sin "fotos destacadas" (Android no las expone) ni álbumes automáticos (exigirían `READ_MEDIA_IMAGES`). Diseño: `docs/superpowers/specs/2026-12-15-photos-page-design.md` · Plan (6 tareas): `docs/superpowers/plans/2026-12-15-photos-page.md`
+- [x] Implementación (Antigravity, 1 ronda, las 6 tareas del plan con TDD): `PhotoSelection` (lista, `PhotoRotation`, `photoTargetSize`), ajustes `showPhotos`/`photoUris`, `PhotoAccess` (permisos persistentes, límite del selector), `PhotoDecoder` (`ImageDecoder` reducido al tamaño de pantalla), sección Fotos en Ajustes, `PhotosView` (30 s, fundido 1,2 s, toque = siguiente, noche al 92 %, estado vacío) y README/TEST_MATRIX. Alcance respetado; sin permisos ni dependencias nuevas
+- Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 166/166 (15 nuevos) · `lintDebug` ✅ 0 errores, 6 avisos preexistentes · revisado: sin URIs en logs, bitmaps liberados al ocultar la página, una sola foto no se recarga
+- [ ] **Pendiente:** prueba en el S25 Ultra
 
 **Sprint 7.5 · Actividades en curso**
 - [ ] Temporizadores, cronómetros, navegación y pedidos en curso a pantalla completa, a partir de sus notificaciones fijas

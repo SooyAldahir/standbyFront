@@ -52,4 +52,25 @@ class VisiblePagesTest {
         assertEquals(0, initialPageIndex(withoutWidgets))
         assertEquals(StandbyPage.Clock, withoutWidgets[initialPageIndex(withoutWidgets)])
     }
+
+    @Test
+    fun photos_sitsBetweenClockAndMusic() {
+        val withPhotos = visiblePages(
+            UserSettings(showWidgets = true, showPhotos = true, showMusic = true),
+        )
+        assertEquals(
+            listOf(StandbyPage.Widgets, StandbyPage.Clock, StandbyPage.Photos, StandbyPage.Music),
+            withPhotos,
+        )
+        assertEquals(StandbyPage.Clock, withPhotos[initialPageIndex(withPhotos)])
+
+        val withoutPhotos = visiblePages(
+            UserSettings(showWidgets = true, showPhotos = false, showMusic = true),
+        )
+        assertEquals(
+            listOf(StandbyPage.Widgets, StandbyPage.Clock, StandbyPage.Music),
+            withoutPhotos,
+        )
+        assertEquals(StandbyPage.Clock, withoutPhotos[initialPageIndex(withoutPhotos)])
+    }
 }

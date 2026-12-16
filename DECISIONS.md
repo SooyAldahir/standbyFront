@@ -152,3 +152,9 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
   4. **Acentos:** `ThemeOption` pasa de 4 a 12 valores; los nombres existentes (`Mono`, `Amber`, `Ice`, `Mint`) se conservan, así que las preferencias guardadas siguen siendo válidas (regla `-keep` de D-018).
 - **Descartado:** pedir ubicación para el estilo Solar; animar el Flotante con estado leído en composición; un selector de color dentro de Ajustes solamente.
 
+## D-022 · Página de Fotos con el selector del sistema y permisos persistentes por URI (Sprint 7.4) — 2026-12-15
+
+- **Contexto:** replicar la vista de fotos de StandBy de iOS sin permisos amplios de almacenamiento ni dependencias de imágenes.
+- **Decisión:** el usuario elige hasta 50 fotos con `PickMultipleVisualMedia` (sin permisos); se guarda en DataStore solo la lista de URIs y se toma `takePersistableUriPermission` por URI, liberándolo al sustituir la selección, al quitar todas o al restablecer. Decodificación con `ImageDecoder` reducida para cubrir la pantalla (lado largo ≤ 2560 px, nunca ampliada) y bitmaps hardware; en memoria solo la foto actual y la siguiente, y nada con la página oculta. Pase cada 30 s, fundido de 1,2 s, orden aleatorio sin repetir hasta agotar la lista; de noche, scrim negro al 92 % y hora en rojo. Módulo opt-in (`showPhotos = false`), situado entre Reloj y Música.
+- **Descartado:** "fotos destacadas" (Android no expone una selección curada a terceros); álbum automático vía MediaStore (exige `READ_MEDIA_IMAGES`/acceso parcial en Android 14+); Google Fotos (sin API local); Coil/Glide (prohibidas por AGENTS.md).
+

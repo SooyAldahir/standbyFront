@@ -38,6 +38,7 @@ import dev.standby.platform.location.LocationPermissionState
 import dev.standby.platform.location.LocationPermissionStatus
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
+import dev.standby.platform.photos.PhotoDecoder
 import dev.standby.presentation.standby.calendar.CalendarUiState
 import dev.standby.presentation.standby.music.BlurredArtworkCache
 import dev.standby.presentation.standby.music.MusicAvailability
@@ -76,6 +77,7 @@ class StandbyViewModel(
     private val batteryMonitor: BatteryMonitor,
     private val locationPermissionState: LocationPermissionState,
     private val weatherRepository: WeatherRepository,
+    private val photoDecoder: PhotoDecoder,
     private val nightModeEvaluator: NightModeEvaluator = NightModeEvaluator(),
 ) : ViewModel() {
 
@@ -372,6 +374,9 @@ class StandbyViewModel(
     fun skipToPrevious() = mediaRepository.skipToPrevious()
     fun skipToNext() = mediaRepository.skipToNext()
 
+    suspend fun decodePhoto(uri: String, width: Int, height: Int): ImageBitmap? =
+        photoDecoder.decode(uri, width, height)
+
     private fun toWeatherUiState(
         state: WeatherRepositoryState,
         unit: TemperatureUnit,
@@ -466,6 +471,7 @@ class StandbyViewModel(
                     batteryMonitor = app.container.batteryMonitor,
                     locationPermissionState = app.container.locationPermissionState,
                     weatherRepository = app.container.weatherRepository,
+                    photoDecoder = app.container.photoDecoder,
                 )
             }
         }

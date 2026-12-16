@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -98,6 +99,9 @@ data class SettingsActions(
     val onSearchWeatherCity: (String) -> Unit = {},
     val onClearWeatherCity: () -> Unit = {},
     val onResetCitySearchState: () -> Unit = {},
+    val onShowPhotos: (Boolean) -> Unit = {},
+    val onPickPhotos: () -> Unit = {},
+    val onClearPhotos: () -> Unit = {},
     val onShowCalendar: (Boolean) -> Unit = {},
     val onOpenCalendarPermission: () -> Unit = {},
     val onShowMusic: (Boolean) -> Unit = {},
@@ -154,6 +158,7 @@ private fun SettingsContent(
     lightSensorAvailable: Boolean,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var confirmClearPhotos by rememberSaveable { mutableStateOf(false) }
     var showWeatherCityDialog by rememberSaveable { mutableStateOf(false) }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
 
@@ -424,6 +429,21 @@ private fun SettingsContent(
         item {
             SettingsSection(stringResource(R.string.section_modules)) {
                 SwitchRow(
+                    title = stringResource(R.string.setting_show_photos),
+                    subtitle = stringResource(R.string.setting_photos_privacy),
+                    checked = settings.showPhotos,
+                    onCheckedChange = actions.onShowPhotos,
+                )
+                if (settings.showPhotos) {
+                    RowDivider()
+                    PhotosSelectionRow(
+                        photoCount = settings.photoUris.size,
+                        onPickPhotos = actions.onPickPhotos,
+                        onRequestClear = { confirmClearPhotos = true },
+                    )
+                }
+                RowDivider()
+                SwitchRow(
                     title = stringResource(R.string.setting_show_music),
                     checked = settings.showMusic,
                     onCheckedChange = actions.onShowMusic,
@@ -486,6 +506,24 @@ private fun SettingsContent(
                 showWeatherCityDialog = false
                 actions.onResetCitySearchState()
             },
+        )
+    }
+
+    if (confirmClearPhotos) {
+        AlertDialog(
+            onDismissRequest = { confirmClearPhotos = false },
+            title = { Text(stringResource(R.string.clear_photos_title)) },
+            text = { Text(stringResource(R.string.clear_photos_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    actions.onClearPhotos()
+                    confirmClearPhotos = false
+                }) { Text(stringResource(R.string.action_clear_photos)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearPhotos = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 
@@ -665,6 +703,45 @@ private fun WeatherCityDialog(
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
+}
+
+@Composable
+private fun PhotosSelectionRow(
+    photoCount: Int,
+    onPickPhotos: () -> Unit,
+    onRequestClear: () -> Unit,
+) {
+    val summary = if (photoCount == 0) {
+        stringResource(R.string.setting_photos_empty)
+    } else {
+        pluralStringResource(R.plurals.setting_photos_count, photoCount, photoCount)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(onClick = onPickPhotos) {
+                Text(stringResource(R.string.action_pick_photos))
+            }
+            if (photoCount > 0) {
+                TextButton(onClick = onRequestClear) {
+                    Text(stringResource(R.string.action_clear_photos))
+                }
+            }
+        }
+    }
 }
 
 @Composable

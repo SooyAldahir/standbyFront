@@ -24,6 +24,8 @@ import dev.standby.platform.location.LocationPermissionState
 import dev.standby.platform.media.MediaSessionSource
 import dev.standby.platform.notifications.NotificationAccessState
 import dev.standby.platform.notifications.NotificationDisplayInfoCache
+import dev.standby.platform.photos.PhotoAccess
+import dev.standby.platform.photos.PhotoDecoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -79,4 +81,6 @@ class AppContainer(context: Context) {
     val approximateLocationSource = ApproximateLocationSource(context)
     val openMeteoClient = OpenMeteoClient(BuildConfig.VERSION_NAME)
     val weatherRepository = WeatherRepository(openMeteoClient, approximateLocationSource)
+    val photoAccess = PhotoAccess(context)
+    val photoDecoder = PhotoDecoder(context)
 }

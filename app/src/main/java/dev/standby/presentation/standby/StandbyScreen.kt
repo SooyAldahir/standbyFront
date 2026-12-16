@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -55,6 +56,7 @@ import dev.standby.presentation.standby.music.MusicUiState
 import dev.standby.presentation.standby.music.MusicView
 import dev.standby.presentation.standby.notifications.NotificationsUiState
 import dev.standby.presentation.standby.notifications.NotificationsView
+import dev.standby.presentation.standby.photos.PhotosView
 import dev.standby.presentation.standby.widgets.WeatherUiState
 import dev.standby.presentation.standby.widgets.WidgetsView
 import dev.standby.presentation.theme.Black
@@ -82,6 +84,7 @@ fun StandbyScreen(
     onWidgetsVisibilityChanged: (Boolean, Set<WidgetType>) -> Unit = { _, _ -> },
     onClockStyleSelected: ((ClockStyle) -> Unit)? = null,
     onThemeSelected: ((ThemeOption) -> Unit)? = null,
+    onDecodePhoto: suspend (uri: String, width: Int, height: Int) -> ImageBitmap? = { _, _, _ -> null },
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
     var isClockColorPickerOpen by remember { mutableStateOf(false) }
@@ -152,6 +155,7 @@ fun StandbyScreen(
                 val pageDescription = when (page) {
                     StandbyPage.Widgets -> stringResource(R.string.standby_widgets_page)
                     StandbyPage.Clock -> stringResource(R.string.standby_clock_page)
+                    StandbyPage.Photos -> stringResource(R.string.standby_photos_page)
                     StandbyPage.Music -> stringResource(R.string.standby_music_page)
                     StandbyPage.Calendar -> stringResource(R.string.standby_calendar_page)
                     StandbyPage.Notifications -> stringResource(R.string.standby_notifications_page)
@@ -182,6 +186,14 @@ fun StandbyScreen(
                             onClockStyleSelected = onClockStyleSelected,
                             onThemeSelected = onThemeSelected,
                             onColorPickerVisibleChanged = { isClockColorPickerOpen = it },
+                        )
+
+                        StandbyPage.Photos -> PhotosView(
+                            settings = settings,
+                            isVisible = pagerState.currentPage == pageIndex ||
+                                pagerState.targetPage == pageIndex,
+                            decode = onDecodePhoto,
+                            onOpenSettings = onOpenSettings,
                         )
 
                         StandbyPage.Music -> MusicView(

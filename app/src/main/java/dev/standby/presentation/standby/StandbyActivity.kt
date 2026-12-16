@@ -143,6 +143,7 @@ class StandbyActivity : ComponentActivity() {
                         onHideNotification = viewModel::hideNotification,
                         onClockStyleSelected = viewModel::setClockStyle,
                         onThemeSelected = viewModel::setTheme,
+                        onDecodePhoto = viewModel::decodePhoto,
                     )
                 }
             }

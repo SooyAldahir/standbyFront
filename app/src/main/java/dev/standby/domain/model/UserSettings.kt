@@ -43,6 +43,8 @@ data class UserSettings(
     val weatherUseApproximateLocation: Boolean = false,
     val weatherLocation: SavedWeatherLocation? = null,
     val showCalendar: Boolean = false,
+    val showPhotos: Boolean = false,
+    val photoUris: List<String> = emptyList(),
     val showMusic: Boolean = false,
     val lyricsEnabled: Boolean = false,
     val showNotifications: Boolean = false,

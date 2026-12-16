@@ -1,5 +1,6 @@
 package dev.standby.presentation.settings
 
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -22,13 +23,17 @@ import dev.standby.domain.model.WidgetType
 import dev.standby.domain.moveWidgetDown
 import dev.standby.domain.moveWidgetUp
 import dev.standby.domain.toggleWidgetInStack
+import dev.standby.platform.photos.PhotoAccess
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 enum class WeatherCitySearchState { Idle, Searching, Saved, NotFound, Error }
@@ -36,6 +41,7 @@ enum class WeatherCitySearchState { Idle, Searching, Saved, NotFound, Error }
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val weatherRepository: WeatherRepository,
+    private val photoAccess: PhotoAccess,
 ) : ViewModel() {
 
     /** `null` until the first value is read from disk, so the UI never flashes defaults. */
@@ -140,6 +146,37 @@ class SettingsViewModel(
         mutableCitySearchState.value = WeatherCitySearchState.Idle
     }
 
+    fun setShowPhotos(value: Boolean) = launch { repository.setShowPhotos(value) }
+
+    fun onPhotosPicked(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        launch {
+            val previous = settings.value?.photoUris ?: repository.settings.first().photoUris
+            val candidates = uris.map(Uri::toString)
+            val persisted = withContext(Dispatchers.IO) {
+                photoAccess.persist(candidates)
+            }
+            val persistedSet = persisted.toHashSet()
+            val toRelease = previous.filterNot { it in persistedSet }
+            if (toRelease.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    photoAccess.release(toRelease)
+                }
+            }
+            repository.setPhotoUris(persisted)
+        }
+    }
+
+    fun clearPhotos() = launch {
+        val previous = settings.value?.photoUris ?: repository.settings.first().photoUris
+        if (previous.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                photoAccess.release(previous)
+            }
+        }
+        repository.setPhotoUris(emptyList())
+    }
+
     fun setShowCalendar(value: Boolean) = launch { repository.setShowCalendar(value) }
     fun setShowMusic(value: Boolean) = launch { repository.setShowMusic(value) }
     fun setLyricsEnabled(value: Boolean) = launch { repository.setLyricsEnabled(value) }
@@ -147,6 +184,12 @@ class SettingsViewModel(
 
     fun reset() = launch {
         citySearchJob?.cancel()
+        val previousPhotos = settings.value?.photoUris ?: repository.settings.first().photoUris
+        if (previousPhotos.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                photoAccess.release(previousPhotos)
+            }
+        }
         repository.reset()
         weatherRepository.clearCache()
         mutableCitySearchState.value = WeatherCitySearchState.Idle
@@ -171,6 +214,7 @@ class SettingsViewModel(
                 SettingsViewModel(
                     repository = app.container.settingsRepository,
                     weatherRepository = app.container.weatherRepository,
+                    photoAccess = app.container.photoAccess,
                 )
             }
         }

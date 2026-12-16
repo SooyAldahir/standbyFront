@@ -192,4 +192,29 @@ class SettingsRepositoryTest {
             assertEquals(emptyList<WidgetType>(), settings.rightWidgetStack)
         }
     }
+
+    @Test
+    fun photos_defaultsAndPersistence() = runTest {
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            val defaults = repo.settings.first()
+            assertEquals(false, defaults.showPhotos)
+            assertEquals(emptyList<String>(), defaults.photoUris)
+
+            repo.setShowPhotos(true)
+            repo.setPhotoUris(listOf("content://a", "content://b"))
+        }
+
+        val reopened = withStore { store -> SettingsRepository(store).settings.first() }
+        assertEquals(true, reopened.showPhotos)
+        assertEquals(listOf("content://a", "content://b"), reopened.photoUris)
+
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            repo.reset()
+            val afterReset = repo.settings.first()
+            assertEquals(false, afterReset.showPhotos)
+            assertEquals(emptyList<String>(), afterReset.photoUris)
+        }
+    }
 }

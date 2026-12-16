@@ -1,6 +1,13 @@
 package dev.standby.presentation.standby
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.tooling.preview.Preview
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.NextAlarm
@@ -15,6 +22,7 @@ import dev.standby.presentation.standby.music.MusicUiState
 import dev.standby.presentation.standby.music.MusicView
 import dev.standby.presentation.standby.notifications.NotificationsUiState
 import dev.standby.presentation.standby.notifications.NotificationsView
+import dev.standby.presentation.standby.photos.PhotosView
 import dev.standby.presentation.standby.sample.SampleModuleData
 import dev.standby.presentation.theme.StandbyTheme
 import java.time.LocalDateTime
@@ -308,4 +316,71 @@ private fun EmptyNotificationsPreview() {
     StandbyTheme {
         NotificationsView(NotificationsUiState(notifications = emptyList()))
     }
+}
+
+@Preview(name = "Fotos · normal", widthDp = 891, heightDp = 411)
+@Composable
+private fun PhotosNormalPreview() {
+    val settings = UserSettings(showPhotos = true)
+    val photo = remember { createPreviewPhoto() }
+    StandbyTheme(settings) {
+        PhotosView(
+            settings = settings,
+            isVisible = false,
+            decode = { _, _, _ -> null },
+            onOpenSettings = {},
+            nowOverride = previewTime,
+            previewPhoto = photo,
+        )
+    }
+}
+
+@Preview(name = "Fotos · nocturno", widthDp = 891, heightDp = 411)
+@Composable
+private fun PhotosNightPreview() {
+    val settings = UserSettings(showPhotos = true)
+    val photo = remember { createPreviewPhoto() }
+    StandbyTheme(settings, autoNightModeActive = true) {
+        PhotosView(
+            settings = settings,
+            isVisible = false,
+            decode = { _, _, _ -> null },
+            onOpenSettings = {},
+            nowOverride = previewTime,
+            previewPhoto = photo,
+        )
+    }
+}
+
+@Preview(name = "Fotos · vacío", widthDp = 891, heightDp = 411)
+@Composable
+private fun PhotosEmptyPreview() {
+    val settings = UserSettings(showPhotos = true)
+    StandbyTheme(settings) {
+        PhotosView(
+            settings = settings,
+            isVisible = false,
+            decode = { _, _, _ -> null },
+            onOpenSettings = {},
+            nowOverride = previewTime,
+        )
+    }
+}
+
+private fun createPreviewPhoto(): ImageBitmap {
+    val width = 320
+    val height = 180
+    val bitmap = ImageBitmap(width, height)
+    val canvas = Canvas(bitmap)
+    val skyPaint = Paint().apply {
+        shader = LinearGradientShader(
+            from = Offset(0f, 0f),
+            to = Offset(0f, height.toFloat()),
+            colors = listOf(Color(0xFF1F3B68), Color(0xFF7B4B6A), Color(0xFFE08E5B)),
+        )
+    }
+    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), skyPaint)
+    val horizonPaint = Paint().apply { color = Color(0xFF161A26) }
+    canvas.drawRect(0f, height * 0.68f, width.toFloat(), height.toFloat(), horizonPaint)
+    return bitmap
 }

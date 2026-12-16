@@ -11,8 +11,10 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.app.NotificationManagerCompat
@@ -125,7 +127,15 @@ class MainActivity : ComponentActivity() {
                 val lightSensorAvailable = remember(container) {
                     container.ambientLightMonitor.isSensorAvailable()
                 }
-                val actions = remember(viewModel) {
+                val photoPickMaxItems = remember(container) {
+                    container.photoAccess.pickMaxItems()
+                }
+                val photoPickerLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickMultipleVisualMedia(photoPickMaxItems),
+                ) { uris ->
+                    viewModel.onPhotosPicked(uris)
+                }
+                val actions = remember(viewModel, photoPickerLauncher) {
                     SettingsActions(
                         onStartStandby = {
                             startActivity(Intent(this, StandbyActivity::class.java))
@@ -167,6 +177,17 @@ class MainActivity : ComponentActivity() {
                         onSearchWeatherCity = viewModel::searchAndSaveWeatherCity,
                         onClearWeatherCity = viewModel::clearWeatherCity,
                         onResetCitySearchState = viewModel::resetCitySearchState,
+                        onShowPhotos = viewModel::setShowPhotos,
+                        onPickPhotos = {
+                            try {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            } catch (error: ActivityNotFoundException) {
+                                Log.e(TAG, "No photo picker is available on this device", error)
+                            }
+                        },
+                        onClearPhotos = viewModel::clearPhotos,
                         onShowCalendar = { enabled ->
                             viewModel.setShowCalendar(enabled)
                             if (enabled) requestCalendarPermission()

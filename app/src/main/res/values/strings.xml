@@ -47,6 +47,17 @@
     <string name="setting_show_weekday">Mostrar día de la semana</string>
     <string name="setting_show_next_alarm">Mostrar próxima alarma</string>
     <string name="setting_show_next_alarm_desc">Solo si suena en las próximas 24 horas</string>
+    <string name="setting_show_photos">Fotos</string>
+    <string name="setting_photos_privacy">Las fotos no se copian ni salen del teléfono.</string>
+    <string name="setting_photos_empty">Ninguna foto elegida</string>
+    <plurals name="setting_photos_count">
+        <item quantity="one">%1$d foto elegida</item>
+        <item quantity="other">%1$d fotos elegidas</item>
+    </plurals>
+    <string name="action_pick_photos">Elegir fotos</string>
+    <string name="action_clear_photos">Quitar todas</string>
+    <string name="clear_photos_title">¿Quitar todas las fotos?</string>
+    <string name="clear_photos_message">Se dejarán de mostrar en Standby. No se borrarán de tu galería.</string>
     <string name="setting_show_music">Música</string>
     <string name="setting_lyrics_lrclib">Buscar letras con LRCLIB</string>
     <string name="setting_lyrics_privacy">Si lo activas, se envían título, artista, álbum y duración a lrclib.net.</string>
@@ -93,6 +104,7 @@
     <string name="standby_page_indicator">Página %1$d de %2$d</string>
     <string name="standby_widgets_page">Widgets</string>
     <string name="standby_clock_page">Reloj</string>
+    <string name="standby_photos_page">Fotos</string>
     <string name="standby_music_page">Música</string>
     <string name="standby_calendar_page">Calendario</string>
     <string name="standby_notifications_page">Notificaciones</string>
@@ -100,6 +112,10 @@
     <string name="clock_time_description_24">Hora actual: %1$s</string>
     <string name="clock_alarm_tomorrow">mañana</string>
     <string name="clock_next_alarm_description">Próxima alarma: %1$s</string>
+
+    <string name="photos_empty_title">Elige fotos en Ajustes para verlas aquí</string>
+    <string name="photos_photo_description">Foto %1$d de %2$d</string>
+    <string name="photos_action_next">Siguiente foto</string>
 
     <string name="music_empty_title">Nada en reproducción</string>
     <string name="music_permission_required">Permite el acceso a notificaciones para mostrar y controlar música</string>
