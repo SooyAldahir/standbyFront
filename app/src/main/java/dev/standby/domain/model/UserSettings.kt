@@ -25,6 +25,7 @@ enum class ScreenOffDelay { Never, Minutes30, Hour1, Hours2 }
 data class UserSettings(
     val autoActivation: Boolean = true,
     val autoNightMode: Boolean = true,
+    val darkScreenOff: Boolean = true,
     val keepScreenOn: Boolean = true,
     val screenOffDelay: ScreenOffDelay = ScreenOffDelay.Never,
     val timeFormat: TimeFormat = TimeFormat.System,

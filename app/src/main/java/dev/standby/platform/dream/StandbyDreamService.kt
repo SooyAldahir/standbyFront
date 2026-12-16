@@ -24,6 +24,7 @@ import dev.standby.domain.StandbyConditionUpdate
 import dev.standby.domain.model.ClockStyle
 import dev.standby.domain.model.UserSettings
 import dev.standby.platform.device.StandbyConditionMonitor
+import dev.standby.presentation.standby.DarkScreenBlankOverlay
 import dev.standby.presentation.standby.StandbyHostSurface
 import dev.standby.presentation.standby.StandbyScreen
 import dev.standby.presentation.standby.StandbyViewModel
@@ -59,8 +60,8 @@ class StandbyDreamService : DreamService() {
             DreamContent(
                 viewModel = standbyViewModel,
                 conditionMonitor = conditionMonitor,
-                onScreenPolicyChanged = { nightStyle, keepScreenOn ->
-                    isScreenBright = !nightStyle && keepScreenOn
+                onScreenPolicyChanged = { nightStyle, keepScreenOn, screenBlanked ->
+                    isScreenBright = !screenBlanked && !nightStyle && keepScreenOn
                 },
                 onScreenOff = { finish() },
                 onRequestCalendarPermission = ::openMainActivityForCalendarPermission,
@@ -126,7 +127,7 @@ class StandbyDreamService : DreamService() {
 private fun DreamContent(
     viewModel: StandbyViewModel,
     conditionMonitor: StandbyConditionMonitor,
-    onScreenPolicyChanged: (nightStyle: Boolean, keepScreenOn: Boolean) -> Unit,
+    onScreenPolicyChanged: (nightStyle: Boolean, keepScreenOn: Boolean, screenBlanked: Boolean) -> Unit,
     onScreenOff: () -> Unit,
     onRequestCalendarPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
@@ -134,6 +135,7 @@ private fun DreamContent(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
+    val screenBlanked by viewModel.screenBlanked.collectAsStateWithLifecycle()
     val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
     val batteryStatus by viewModel.batteryStatus.collectAsStateWithLifecycle()
     val weatherUiState by viewModel.weatherUiState.collectAsStateWithLifecycle()
@@ -162,11 +164,13 @@ private fun DreamContent(
             onScreenPolicyChanged(
                 isNightMode,
                 activeSettings.keepScreenOn,
+                screenBlanked,
             )
         }
 
         StandbyHostSurface(
             screenOffDelay = activeSettings.screenOffDelay,
+            onUserInteraction = viewModel::onUserInteraction,
             onScreenOff = onScreenOff,
         ) {
             Crossfade(
@@ -204,6 +208,8 @@ private fun DreamContent(
                             liveActivityIcons = liveActivityIcons,
                             onHideLiveActivity = viewModel::hideLiveActivity,
                             onLiveActivityAction = viewModel::invokeLiveActivityAction,
+                            screenBlanked = screenBlanked,
+                            onUserInteraction = viewModel::onUserInteraction,
                         )
                     }
                     if (isPortraitWindow) {
@@ -222,11 +228,17 @@ private fun DreamContent(
                         screenContent()
                     }
                 } else {
-                    ClockView(
-                        settings = activeSettings,
-                        isVisible = true,
-                        nextAlarm = nextAlarm,
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        ClockView(
+                            settings = activeSettings,
+                            isVisible = true,
+                            nextAlarm = nextAlarm,
+                        )
+                        DarkScreenBlankOverlay(
+                            screenBlanked = screenBlanked,
+                            onUserInteraction = viewModel::onUserInteraction,
+                        )
+                    }
                 }
             }
         }

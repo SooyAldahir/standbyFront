@@ -479,3 +479,20 @@ private fun LiveActivityDeliveryPreview() = LiveActivityPreviewHost(previewDeliv
 @Preview(name = "Actividad · Pedido (nocturno)", widthDp = 891, heightDp = 411)
 @Composable
 private fun LiveActivityDeliveryNightPreview() = LiveActivityPreviewHost(previewDeliveryActivity, nightMode = true)
+
+/** Debe verse completamente en negro puro, cubriendo también cualquier actividad en curso. */
+@Preview(name = "Standby · Pantalla en negro", widthDp = 891, heightDp = 411)
+@Composable
+private fun StandbyBlankedPreview() {
+    val settings = UserSettings(showMusic = true, showCalendar = true, showNotifications = true)
+    StandbyTheme(settings, autoNightModeActive = true) {
+        StandbyScreen(
+            settings = settings,
+            musicUiState = SampleModuleData.music,
+            calendarUiState = SampleModuleData.calendar,
+            notificationsUiState = NotificationsUiState(notifications = emptyList()),
+            liveActivities = listOf(previewTimerActivity),
+            screenBlanked = true,
+        )
+    }
+}

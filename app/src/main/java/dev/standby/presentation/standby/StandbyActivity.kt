@@ -47,6 +47,7 @@ class StandbyActivity : ComponentActivity() {
 
     private var latestSettings: UserSettings? = null
     private var latestAutoNightModeActive = false
+    private var latestScreenBlanked = false
     private var screenOffExpired by mutableStateOf(false)
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -79,6 +80,12 @@ class StandbyActivity : ComponentActivity() {
                         applyWindowSettings()
                     }
                 }
+                launch {
+                    viewModel.screenBlanked.collect { isBlanked ->
+                        latestScreenBlanked = isBlanked
+                        applyWindowSettings()
+                    }
+                }
                 if (openedAutomatically) {
                     launch {
                         conditionMonitor.observeUpdates().collect { update ->
@@ -95,6 +102,7 @@ class StandbyActivity : ComponentActivity() {
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val autoNightModeActive by viewModel.autoNightModeActive.collectAsStateWithLifecycle()
+            val screenBlanked by viewModel.screenBlanked.collectAsStateWithLifecycle()
             val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
             val batteryStatus by viewModel.batteryStatus.collectAsStateWithLifecycle()
             val weatherUiState by viewModel.weatherUiState.collectAsStateWithLifecycle()
@@ -112,6 +120,7 @@ class StandbyActivity : ComponentActivity() {
                     screenOffDelay = activeSettings.screenOffDelay,
                     timerEnabled = !screenOffExpired,
                     onUserInteraction = {
+                        viewModel.onUserInteraction()
                         if (screenOffExpired) {
                             screenOffExpired = false
                             applyWindowSettings()
@@ -150,6 +159,8 @@ class StandbyActivity : ComponentActivity() {
                         liveActivityIcons = liveActivityIcons,
                         onHideLiveActivity = viewModel::hideLiveActivity,
                         onLiveActivityAction = viewModel::invokeLiveActivityAction,
+                        screenBlanked = screenBlanked,
+                        onUserInteraction = viewModel::onUserInteraction,
                     )
                 }
             }
@@ -166,6 +177,7 @@ class StandbyActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        latestScreenBlanked = false
         clearWindowOverrides()
         super.onStop()
     }
@@ -192,10 +204,10 @@ class StandbyActivity : ComponentActivity() {
 
         val attributes = window.attributes
         val isNightMode = settings.clockStyle == ClockStyle.Night || latestAutoNightModeActive
-        attributes.screenBrightness = if (isNightMode) {
-            NIGHT_SCREEN_BRIGHTNESS
-        } else {
-            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        attributes.screenBrightness = when {
+            latestScreenBlanked -> BLANKED_SCREEN_BRIGHTNESS
+            isNightMode -> NIGHT_SCREEN_BRIGHTNESS
+            else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
         window.attributes = attributes
     }
@@ -259,5 +271,6 @@ class StandbyActivity : ComponentActivity() {
         const val RESULT_MANUAL_EXIT = 41
         const val RESULT_AUTOMATIC_EXIT = 42
         private const val NIGHT_SCREEN_BRIGHTNESS = 0.05f
+        private const val BLANKED_SCREEN_BRIGHTNESS = 0f
     }
 }

@@ -71,6 +71,7 @@ data class SettingsActions(
     val onStartStandby: () -> Unit = {},
     val onAutoActivation: (Boolean) -> Unit = {},
     val onAutoNightMode: (Boolean) -> Unit = {},
+    val onDarkScreenOff: (Boolean) -> Unit = {},
     val onNotificationsPermission: () -> Unit = {},
     val onOpenNotificationListenerSettings: () -> Unit = {},
     val onFullScreenIntentPermission: () -> Unit = {},
@@ -233,6 +234,20 @@ private fun SettingsContent(
                     checked = lightSensorAvailable && settings.autoNightMode,
                     enabled = lightSensorAvailable,
                     onCheckedChange = actions.onAutoNightMode,
+                )
+                RowDivider()
+                SwitchRow(
+                    title = stringResource(R.string.setting_dark_screen_off),
+                    subtitle = stringResource(
+                        if (lightSensorAvailable) {
+                            R.string.setting_dark_screen_off_desc
+                        } else {
+                            R.string.setting_auto_night_mode_unavailable
+                        },
+                    ),
+                    checked = lightSensorAvailable && settings.darkScreenOff,
+                    enabled = lightSensorAvailable,
+                    onCheckedChange = actions.onDarkScreenOff,
                 )
                 RowDivider()
                 SwitchRow(

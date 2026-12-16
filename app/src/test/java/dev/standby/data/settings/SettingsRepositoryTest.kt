@@ -235,4 +235,22 @@ class SettingsRepositoryTest {
             assertEquals(true, repo.settings.first().showLiveActivities)
         }
     }
+
+    @Test
+    fun darkScreenOff_defaultTrue_persistsAndResets() = runTest {
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            assertEquals(true, repo.settings.first().darkScreenOff)
+            repo.setDarkScreenOff(false)
+        }
+
+        val reopened = withStore { store -> SettingsRepository(store).settings.first() }
+        assertEquals(false, reopened.darkScreenOff)
+
+        withStore { store ->
+            val repo = SettingsRepository(store)
+            repo.reset()
+            assertEquals(true, repo.settings.first().darkScreenOff)
+        }
+    }
 }

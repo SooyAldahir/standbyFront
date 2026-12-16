@@ -164,3 +164,9 @@ Registro de decisiones técnicas. Formato: contexto → decisión → alternativ
 - **Decisión:** una notificación fija es actividad si es `FLAG_PROMOTED_ONGOING` (Live Updates de Android 16), o si no pertenece a una categoría de fondo (`progress`, `service`, `sys`, `transport`, `status`, `err`, `recommendation`) y trae cronómetro, categoría navegación/cronómetro o es Google Maps. Se muestra en un overlay a pantalla completa sobre el pager; ocultar guarda una huella y solo reaparece si cambia. Contenido y `PendingIntent` de las acciones solo en memoria; acciones enviadas con `ALLOW_IF_VISIBLE` (API 36) / `ALLOWED` (API 34–35). Repositorio propio con `enabled` independiente de la página de Notificaciones.
 - **Descartado:** contar cualquier barra de progreso (copias de seguridad y descargas nocturnas taparían el reloj); lista blanca de paquetes como base (frágil; solo si una app clave lo necesita tras la prueba); renderizar las `RemoteViews` de cada app.
 
+## D-024 · Apagado a oscuras con negro puro y despertar por movimiento (Sprint 7.6A) — 2026-12-15
+
+- **Contexto:** que el teléfono no ilumine la habitación de noche y vuelva al moverlo, como StandBy en iOS.
+- **Decisión:** con < 1 lux durante 60 s, capa negra por encima de todo y brillo 0 (Activity) / `isScreenBright = false` (Dream), manteniendo la pantalla encendida; en AMOLED los píxeles negros están apagados. Despierta 10 s en rojo con movimiento (acelerómetro, > 0,6 m/s² en 2 muestras, solo suscrito en negro), toque o actividad nueva/cambiada; > 15 lux durante 3 s despierta del todo. Lógica en una máquina de estados pura; la luz se comparte con el modo nocturno automático. Ajuste `darkScreenOff` (por defecto activado).
+- **Descartado:** apagar el panel y despertar con `ACQUIRE_CAUSES_WAKEUP` (obsoleto, poco fiable en One UI y sale del salvapantallas); `TYPE_SIGNIFICANT_MOTION` (no detecta golpes en la mesita).
+

@@ -1,5 +1,6 @@
 package dev.standby.presentation.standby
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,6 +21,7 @@ import dev.standby.data.settings.SettingsRepository
 import dev.standby.data.weather.WeatherRepository
 import dev.standby.data.weather.WeatherRepositoryState
 import dev.standby.data.weather.WeatherRequest
+import dev.standby.domain.AmbientLightReading
 import dev.standby.domain.NightModeEvaluator
 import dev.standby.domain.model.BatteryStatus
 import dev.standby.domain.model.ClockStyle
@@ -35,6 +37,7 @@ import dev.standby.domain.model.WidgetType
 import dev.standby.platform.calendar.CalendarPermissionState
 import dev.standby.platform.device.AmbientLightMonitor
 import dev.standby.platform.device.BatteryMonitor
+import dev.standby.platform.device.MotionMonitor
 import dev.standby.platform.device.NextAlarmSource
 import dev.standby.platform.location.LocationPermissionState
 import dev.standby.platform.location.LocationPermissionStatus
@@ -52,16 +55,22 @@ import dev.standby.presentation.standby.notifications.NotificationsUiState
 import dev.standby.presentation.standby.widgets.WeatherUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -78,6 +87,7 @@ class StandbyViewModel(
     private val calendarRepository: CalendarRepository,
     private val calendarPermissionState: CalendarPermissionState,
     private val ambientLightMonitor: AmbientLightMonitor,
+    private val motionMonitor: MotionMonitor,
     private val nextAlarmSource: NextAlarmSource,
     private val batteryMonitor: BatteryMonitor,
     private val locationPermissionState: LocationPermissionState,
@@ -92,9 +102,33 @@ class StandbyViewModel(
     private val widgetsPageVisible = MutableStateFlow(false)
     private val visibleWidgetTypes = MutableStateFlow<Set<WidgetType>>(emptySet())
     private val lyricsModePreferred = MutableStateFlow(false)
+    private val userInteractions = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     val settings: StateFlow<UserSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ambientLight: Flow<AmbientLightReading> = settings
+        .filterNotNull()
+        .map { current ->
+            (current.autoNightMode && current.clockStyle != ClockStyle.Night) || current.darkScreenOff
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { shouldMonitor ->
+            if (shouldMonitor) {
+                ambientLightMonitor.observeLight()
+            } else {
+                flowOf(AmbientLightReading.Unavailable)
+            }
+        }
+        .shareIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L, replayExpirationMillis = 0L),
+            replay = 1,
+        )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val autoNightModeActive: StateFlow<Boolean> = settings
@@ -103,7 +137,7 @@ class StandbyViewModel(
         .distinctUntilChanged()
         .flatMapLatest { shouldMonitor ->
             if (shouldMonitor) {
-                nightModeEvaluator.evaluate(ambientLightMonitor.observeLight())
+                nightModeEvaluator.evaluate(ambientLight)
             } else {
                 flowOf(false)
             }
@@ -343,10 +377,34 @@ class StandbyViewModel(
 
     val liveActivityIcons: StateFlow<Map<String, ImageBitmap>> = notificationDisplayInfoCache.icons
 
+    val screenBlanked: StateFlow<Boolean> = darkScreenFlow(
+        enabled = settings
+            .filterNotNull()
+            .map { current -> current.darkScreenOff && ambientLightMonitor.isSensorAvailable() }
+            .distinctUntilChanged(),
+        lux = ambientLight
+            .filterIsInstance<AmbientLightReading.Sample>()
+            .map { it.lux },
+        wakeEvents = merge(
+            userInteractions,
+            liveActivities.activityWakeEvents(),
+        ),
+        motionFactory = motionMonitor::observeAcceleration,
+        clock = SystemClock::elapsedRealtime,
+    ).stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L),
+        initialValue = false,
+    )
+
     init {
         notificationAccessState.refresh()
         calendarPermissionState.refreshGrantedState()
         locationPermissionState.refreshGrantedState()
+    }
+
+    fun onUserInteraction() {
+        userInteractions.tryEmit(Unit)
     }
 
     fun hideNotification(key: String) = notificationRepository.hide(key)
@@ -493,6 +551,7 @@ class StandbyViewModel(
                     calendarRepository = app.container.calendarRepository,
                     calendarPermissionState = app.container.calendarPermissionState,
                     ambientLightMonitor = app.container.ambientLightMonitor,
+                    motionMonitor = app.container.motionMonitor,
                     nextAlarmSource = app.container.nextAlarmSource,
                     batteryMonitor = app.container.batteryMonitor,
                     locationPermissionState = app.container.locationPermissionState,

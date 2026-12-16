@@ -54,6 +54,7 @@ class SettingsViewModel(
 
     fun setAutoActivation(value: Boolean) = launch { repository.setAutoActivation(value) }
     fun setAutoNightMode(value: Boolean) = launch { repository.setAutoNightMode(value) }
+    fun setDarkScreenOff(value: Boolean) = launch { repository.setDarkScreenOff(value) }
     fun setKeepScreenOn(value: Boolean) = launch { repository.setKeepScreenOn(value) }
     fun setScreenOffDelay(value: ScreenOffDelay) = launch { repository.setScreenOffDelay(value) }
     fun setTimeFormat(value: TimeFormat) = launch { repository.setTimeFormat(value) }

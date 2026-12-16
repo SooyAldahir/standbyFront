@@ -207,8 +207,15 @@ Objetivo: acercar la experiencia a StandBy de iPhone. Orden aprobado por el usua
 - [x] El usuario confirma que funciona en el S25 Ultra (2026-12-15)
 - [ ] **Pendiente:** comprobar el estado en pausa del temporizador de Samsung, Maps navegando y la app de pedidos
 
-**Sprint 7.6 · Apagado nocturno + widgets de otras apps**
-- [ ] Apagar la pantalla con la habitación a oscuras y encenderla con el movimiento
+**Sprint 7.6 · Apagado nocturno + widgets de otras apps** (dividido en 7.6A y 7.6B)
+
+**Sprint 7.6A · Apagado a oscuras** (D-024)
+- Diseño y plan aprobados (2026-12-15): `docs/superpowers/specs/2026-12-15-dark-screen-off-design.md` · `docs/superpowers/plans/2026-12-15-dark-screen-off.md`
+- [x] Implementación (Antigravity, 1 ronda, 5 tareas): `DarkScreenStateMachine` y `MotionWakeDetector` puros, `MotionMonitor` (acelerómetro solo con la pantalla en negro), `darkScreenFlow` en `StandbyViewModel` (luz compartida con el modo nocturno automático sin doble listener; despertar por toque, movimiento o actividad nueva/cambiada), capa negra con fundido de 600 ms que consume el toque, brillo 0 en Activity e `isScreenBright = false` en el Dream, ajuste `darkScreenOff`, README/TEST_MATRIX
+- Verificación del Tech Lead (2026-12-15): `assembleDebug` ✅ · `assembleRelease` ✅ con R8 · `testDebugUnitTest` ✅ 220/220 (18 nuevos) · `lintDebug` ✅ 6 avisos preexistentes · sin permisos ni dependencias nuevas
+- [ ] **Pendiente:** prueba en el S25 Ultra y ajuste de umbrales (1 lux / 60 s, 10 s, 0,6 m/s²)
+
+**Sprint 7.6B · Widgets de otras apps**
 - [ ] `AppWidgetHost` para mostrar widgets de otras apps en las pilas
 
 ---

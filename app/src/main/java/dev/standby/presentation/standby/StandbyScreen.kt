@@ -1,6 +1,7 @@
 package dev.standby.presentation.standby
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -91,6 +93,8 @@ fun StandbyScreen(
     liveActivityIcons: Map<String, ImageBitmap> = emptyMap(),
     onHideLiveActivity: (String) -> Unit = {},
     onLiveActivityAction: (String, Int) -> Unit = { _, _ -> },
+    screenBlanked: Boolean = false,
+    onUserInteraction: () -> Unit = {},
 ) {
     var indicatorRequest by remember { mutableIntStateOf(0) }
     var isClockColorPickerOpen by remember { mutableStateOf(false) }
@@ -99,6 +103,7 @@ fun StandbyScreen(
     if (hasLiveActivities) {
         lastNonEmptyActivities = liveActivities
     }
+    val isCurrentlyBlanked by rememberUpdatedState(screenBlanked)
 
     Box(
         modifier = modifier
@@ -107,7 +112,9 @@ fun StandbyScreen(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(pass = PointerEventPass.Initial, requireUnconsumed = false)
-                    indicatorRequest++
+                    if (!isCurrentlyBlanked) {
+                        indicatorRequest++
+                    }
                     var isPressed: Boolean
                     do {
                         isPressed = awaitPointerEvent(pass = PointerEventPass.Initial)
@@ -282,5 +289,52 @@ fun StandbyScreen(
                 appIcons = liveActivityIcons,
             )
         }
+
+        DarkScreenBlankOverlay(
+            screenBlanked = screenBlanked,
+            onUserInteraction = onUserInteraction,
+        )
     }
 }
+
+@Composable
+internal fun DarkScreenBlankOverlay(
+    screenBlanked: Boolean,
+    onUserInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val blankAlpha by animateFloatAsState(
+        targetValue = if (screenBlanked) 1f else 0f,
+        animationSpec = tween(durationMillis = DARK_SCREEN_FADE_MILLIS),
+        label = "darkScreenBlankAlpha",
+    )
+    if (blankAlpha > 0f) {
+        val consumeTouches = blankAlpha > BLANK_TOUCH_CONSUMPTION_ALPHA
+        val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(color = Black, alpha = blankAlpha) }
+                .then(
+                    if (consumeTouches) {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                currentOnUserInteraction()
+                                do {
+                                    val event = awaitPointerEvent()
+                                    event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        )
+    }
+}
+
+private const val DARK_SCREEN_FADE_MILLIS = 600
+private const val BLANK_TOUCH_CONSUMPTION_ALPHA = 0.5f

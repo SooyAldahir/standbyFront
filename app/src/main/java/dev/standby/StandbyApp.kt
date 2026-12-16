@@ -19,6 +19,7 @@ import dev.standby.platform.calendar.CalendarDataSource
 import dev.standby.platform.calendar.CalendarPermissionState
 import dev.standby.platform.device.AmbientLightMonitor
 import dev.standby.platform.device.BatteryMonitor
+import dev.standby.platform.device.MotionMonitor
 import dev.standby.platform.device.NextAlarmSource
 import dev.standby.platform.location.ApproximateLocationSource
 import dev.standby.platform.location.LocationPermissionState
@@ -80,6 +81,7 @@ class AppContainer(context: Context) {
     val calendarDataSource = CalendarDataSource(context)
     val calendarRepository = CalendarRepository(calendarDataSource, calendarPermissionState)
     val ambientLightMonitor = AmbientLightMonitor(context)
+    val motionMonitor = MotionMonitor(context)
     val nextAlarmSource = NextAlarmSource(context)
     val batteryMonitor = BatteryMonitor(context)
     val locationPermissionState = LocationPermissionState(context)

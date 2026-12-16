@@ -29,6 +29,8 @@
     <string name="setting_auto_night_mode">Modo nocturno automático</string>
     <string name="setting_auto_night_mode_desc">Usa el sensor de luz para cambiar a rojo en la oscuridad</string>
     <string name="setting_auto_night_mode_unavailable">Sensor de luz no disponible en este dispositivo</string>
+    <string name="setting_dark_screen_off">Apagar a oscuras</string>
+    <string name="setting_dark_screen_off_desc">La pantalla se pone en negro con la habitación a oscuras y vuelve al mover el teléfono o tocarlo</string>
     <string name="setting_keep_screen_on">Mantener pantalla encendida</string>
     <string name="setting_screen_off_delay">Apagar pantalla tras</string>
     <string name="screen_off_never">Nunca</string>

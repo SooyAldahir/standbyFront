@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                             if (enabled) requestNotificationAccess()
                         },
                         onAutoNightMode = viewModel::setAutoNightMode,
+                        onDarkScreenOff = viewModel::setDarkScreenOff,
                         onNotificationsPermission = ::requestNotificationAccess,
                         onOpenNotificationListenerSettings = { NotificationAccessSettingsLauncher.open(this) },
                         onFullScreenIntentPermission = ::openFullScreenIntentSettings,

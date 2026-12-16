@@ -43,6 +43,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAutoActivation(value: Boolean) = set(Keys.autoActivation, value)
     suspend fun setAutoNightMode(value: Boolean) = set(Keys.autoNightMode, value)
+    suspend fun setDarkScreenOff(value: Boolean) = set(Keys.darkScreenOff, value)
     suspend fun setKeepScreenOn(value: Boolean) = set(Keys.keepScreenOn, value)
     suspend fun setScreenOffDelay(value: ScreenOffDelay) = set(Keys.screenOffDelay, value.name)
     suspend fun setTimeFormat(value: TimeFormat) = set(Keys.timeFormat, value.name)
@@ -115,6 +116,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         return UserSettings(
             autoActivation = this[Keys.autoActivation] ?: defaults.autoActivation,
             autoNightMode = this[Keys.autoNightMode] ?: defaults.autoNightMode,
+            darkScreenOff = this[Keys.darkScreenOff] ?: defaults.darkScreenOff,
             keepScreenOn = this[Keys.keepScreenOn] ?: defaults.keepScreenOn,
             screenOffDelay = enumOrDefault(this[Keys.screenOffDelay], defaults.screenOffDelay),
             timeFormat = enumOrDefault(this[Keys.timeFormat], defaults.timeFormat),
@@ -150,6 +152,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     private object Keys {
         val autoActivation = booleanPreferencesKey("auto_activation")
         val autoNightMode = booleanPreferencesKey("auto_night_mode")
+        val darkScreenOff = booleanPreferencesKey("dark_screen_off")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
         val screenOffDelay = stringPreferencesKey("screen_off_delay")
         val timeFormat = stringPreferencesKey("time_format")
